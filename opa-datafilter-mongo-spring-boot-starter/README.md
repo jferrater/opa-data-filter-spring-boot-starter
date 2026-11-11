@@ -1,16 +1,33 @@
-## opa-datafilter-mongo-spring-boot-starter
-[![Build Status](https://travis-ci.com/jferrater/opa-data-filter-spring-boot-starter.svg?branch=master)](https://travis-ci.com/jferrater/opa-data-filter-spring-boot-starter)
-[![Maven Central](https://maven-badges.herokuapp.com/maven-central/com.github.jferrater/opa-datafilter-mongo-spring-boot-starter/badge.svg)](https://search.maven.org/artifact/com.github.jferrater/opa-datafilter-mongo-spring-boot-starter/0.5.1/jar)
-[![SonarCloud Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=jferrater_opa-datafilter-mongo-spring-boot-starter&metric=alert_status)](https://sonarcloud.io/dashboard?id=jferrater_opa-datafilter-mongo-spring-boot-starter)
+# opa-datafilter-mongo-spring-boot-starter
+
+[![Maven Central](https://img.shields.io/maven-central/v/com.github.jferrater/opa-datafilter-mongo-spring-boot-starter?label=opa-datafilter-mongo-spring-boot-starter)](https://search.maven.org/artifact/com.github.jferrater/opa-datafilter-mongo-spring-boot-starter)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](../LICENSE)
+[![Java](https://img.shields.io/badge/Java-25%20%7C%2021%20LTS-orange.svg)](https://openjdk.org/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.2-brightgreen.svg)](https://spring.io/projects/spring-boot)
+
+A Spring Boot starter that integrates Open Policy Agent (OPA) Partial Evaluation with **Spring Data MongoDB**, dynamically translating OPA compiler AST responses into MongoDB `Query` and `Criteria` objects.
+
+---
 
 ## Installation
-gradle project:
+
+> For local development, publish the snapshot locally using `./gradlew publishToMavenLocal` and ensure `mavenLocal()` is included in your project's `repositories`.
+
+### Gradle
 ```groovy
-implementation 'org.springframework.boot:spring-boot-starter-data-mongodb'
-implementation group:'com.github.jferrater', name: 'opa-datafilter-mongo-spring-boot-starter', version: '0.5.1'
+repositories {
+    mavenLocal()
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-data-mongodb'
+    implementation 'com.github.jferrater:opa-datafilter-mongo-spring-boot-starter:1.0.0-SNAPSHOT'
+}
 ```
-or maven:
-````xml
+
+### Maven
+```xml
 <dependency>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-data-mongodb</artifactId>
@@ -18,110 +35,119 @@ or maven:
 <dependency>
     <groupId>com.github.jferrater</groupId>
     <artifactId>opa-datafilter-mongo-spring-boot-starter</artifactId>
-    <version>0.5.1</version>
+    <version>1.0.0-SNAPSHOT</version>
 </dependency>
-````
+```
+
+---
+
+## Features
+
+* **Dynamic MongoDB Criteria (`AstToMongoDBQuery`)**: Converts DNF policy rules into MongoDB `$or`, `$and`, and comparison criteria objects.
+* **Overridden Repository Methods**: Automatically enforces authorization on:
+  * `findAll()`
+  * `findAll(Sort sort)`
+  * `findAll(Pageable pageable)`
+* **Nested Document Dot-Notation**: Automatically resolves nested document paths (e.g. `data.pets[i].address.city` ➔ `{"address.city": "value"}`).
+* **Operator Parity**: Full support for `=`, `<>` / `!=` (`$ne`), `<`, `<=`, `>`, `>=`, and unconditional permits/denials.
+
+---
 
 ## Usage
-- Add the following minimum configuration to the application.yml or application.properties of the Spring Boot project. Replace the values as necessary. See `Configurations` section for more details.
-````yaml
+
+### 1. Configuration (`application.yml`)
+
+```yaml
 opa:
   authorization:
     url: "http://localhost:8181/v1/compile"
+    data-filter-enabled: true
   partial-request:
     query: "data.petclinic.authz.allow = true"
     unknowns:
       - "data.pets"
+    user-attribute-to-http-header-map:
+      location: "X-User-Location"
 
-# Spring Data MongoDB specific configurations
 spring:
   data:
     mongodb:
-      database: user_service
-      uri: "mongodb://mongo:mongo@mongo-database:27017/user_service"
-````
+      uri: "mongodb://admin:KaonNa2@localhost:27017/petprofiles?authSource=admin"
+```
 
-- Create a sub interface of `OpaDataFilterMongoRepository`. This repository is a sub-interface of Spring Data MongoDB repository which overrides the `findAll()`
-method to enforce authorization. The `findAll()` method sends a partial request to the OPA server. The response from OPA which is a simplified version
-of the policy is translated into `Query` object which will be used by Spring Data MongoDB to filter results. The filtered results are the data the user is allowed to see.
+### 2. Define the Document
 
 ```java
-package com.github.jferrater.userservice.repository;
-
-import com.github.jferrater.opadatafiltermongospringbootstarter.repository.OpaDataFilterMongoRepository;
-import com.github.jferrater.userservice.repository.document.User;
-import org.springframework.stereotype.Repository;
-
-import java.util.List;
-
-@Repository
-public interface UserRepository extends OpaDataFilterMongoRepository<User, String> {
-
-    List<User> findByOrganizationAndUsername(String organization, String username);
-}
-```
-where the document object:
-````java
-package com.github.jferrater.userservice.repository.document;
+package com.example.model;
 
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-@Document(collection = "users")
-public class User {
+@Document(collection = "pets")
+public class PetDocument {
 
     @Id
     private String id;
     @Indexed
-    private String organization;
-    @Indexed(unique = true)
-    private String username;
-    private String password;
-    private String[] roles;
-    private String[] permissions;
-    
-    //getters & setters
+    private String name;
+    @Indexed
+    private String owner;
+    @Indexed
+    private String veterinarian;
+    private String clinic;
 
+    // Standard getters, setters, and constructors
 }
-````
-- Finally, enable MongoDB repository. Note that `repositoryFactoryBeanClass = OpaMongoRepositoryFactoryBean.class` is required in the `@EnableMongoRepositories`.
-````java
-package com.github.jferrater.userservice.config;
+```
+
+### 3. Create the Repository
+
+Extend `OpaDataFilterMongoRepository<T, ID>`:
+
+```java
+package com.example.repository;
+
+import com.example.model.PetDocument;
+import com.github.jferrater.opadatafiltermongospringbootstarter.repository.OpaDataFilterMongoRepository;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public interface PetRepository extends OpaDataFilterMongoRepository<PetDocument, String> {
+}
+```
+
+### 4. Enable MongoDB Repositories
+
+Configure `@EnableMongoRepositories` with `repositoryFactoryBeanClass = OpaMongoRepositoryFactoryBean.class`:
+
+```java
+package com.example.config;
 
 import com.github.jferrater.opadatafiltermongospringbootstarter.repository.OpaMongoRepositoryFactoryBean;
-import com.mongodb.client.MongoClient;
-import com.mongodb.client.MongoClients;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.repository.config.EnableMongoRepositories;
 
 @Configuration
 @EnableMongoRepositories(
-        basePackages = "com.github.jferrater.userservice.repository"
-        , repositoryFactoryBeanClass = OpaMongoRepositoryFactoryBean.class
+        basePackages = "com.example.repository",
+        repositoryFactoryBeanClass = OpaMongoRepositoryFactoryBean.class
 )
-public class MongoDbConfig {
-
-    @Value("${spring.data.mongodb.uri}")
-    private String connectionUrl;
-    @Value("${spring.data.mongodb.database}")
-    private String databaseName;
-
-    @Bean
-    public MongoClient mongo() {
-        return MongoClients.create(connectionUrl);
-    }
-
-    @Bean
-    public MongoTemplate mongoTemplate() {
-        return new MongoTemplate(mongo(), databaseName);
-    }
+public class MongoConfig {
 }
-````
+```
 
-## Example Spring Boot Applications
-See example Spring Boot microservice applicatio that use the library:
- - [opa-datafilter-mongo-demo](https://github.com/jferrater/opa-data-filter-mongo-demo)
+---
+
+## Testing
+
+```bash
+# Run unit tests (21 tests)
+./gradlew test
+
+# Run integration tests against live MongoDB container (Docker required)
+./gradlew integrationTest
+```
+
+## Example Application
+* [opa-data-filter-mongo-demo](https://github.com/jferrater/opa-data-filter-mongo-demo)

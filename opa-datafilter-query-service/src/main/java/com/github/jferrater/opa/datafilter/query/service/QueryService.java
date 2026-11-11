@@ -3,49 +3,59 @@ package com.github.jferrater.opa.datafilter.query.service;
 import com.github.jferrater.opa.datafilter.query.service.model.PartialRequest;
 import com.github.jferrater.opa.datafilter.query.service.model.QueryResponse;
 import com.github.jferrater.opadatafiltermongospringbootstarter.query.MongoQueryService;
-import opa.datafilter.core.ast.db.query.exception.OpaClientException;
 import opa.datafilter.core.ast.db.query.service.OpaClientService;
-import org.modelmapper.ModelMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 
+import java.util.Collections;
+
 /**
+ * Service orchestrating OPA partial request translation into SQL and MongoDB queries.
+ *
  * @author joffryferrater
  */
 @Service
 public class QueryService {
 
-    private OpaClientService opaClientService;
-    private ModelMapper modelMapper;
+    private static final Logger LOGGER = LoggerFactory.getLogger(QueryService.class);
+
+    private final OpaClientService opaClientService;
     @SuppressWarnings("rawtypes")
-    private MongoQueryService mongoQueryService;
+    private final MongoQueryService mongoQueryService;
 
     @SuppressWarnings("rawtypes")
-    public QueryService(OpaClientService opaClientService, MongoQueryService mongoQueryService, ModelMapper modelMapper) {
+    public QueryService(OpaClientService opaClientService, MongoQueryService mongoQueryService) {
         this.opaClientService = opaClientService;
-        this.modelMapper = modelMapper;
         this.mongoQueryService = mongoQueryService;
     }
 
     public QueryResponse getSqlQuery(PartialRequest partialRequest) {
-        try {
-            String sqlStatements = opaClientService.getExecutableSqlStatements(convertToOpaPartialRequest(partialRequest));
-            QueryResponse queryResponse = new QueryResponse();
-            queryResponse.setResult(sqlStatements);
-            return queryResponse;
-        } catch (OpaClientException e) {
-            throw new OpaClientException(e.getMessage());
+        if (partialRequest == null) {
+            throw new IllegalArgumentException("PartialRequest must not be null");
         }
+        LOGGER.info("Translating partial request to SQL query");
+        opa.datafilter.core.ast.db.query.model.request.PartialRequest coreRequest = convertToOpaPartialRequest(partialRequest);
+        String sqlStatements = opaClientService.getExecutableSqlStatements(coreRequest);
+        return new QueryResponse(sqlStatements, Collections.emptyList());
     }
 
     public QueryResponse getMongoDbQuery(PartialRequest partialRequest) {
-        Query mongoDBQuery = mongoQueryService.getMongoDBQuery(convertToOpaPartialRequest(partialRequest));
-        QueryResponse queryResponse = new QueryResponse();
-        queryResponse.setResult(mongoDBQuery.getQueryObject().toJson());
-        return queryResponse;
+        if (partialRequest == null) {
+            throw new IllegalArgumentException("PartialRequest must not be null");
+        }
+        LOGGER.info("Translating partial request to MongoDB query");
+        opa.datafilter.core.ast.db.query.model.request.PartialRequest coreRequest = convertToOpaPartialRequest(partialRequest);
+        Query mongoDBQuery = mongoQueryService.getMongoDBQuery(coreRequest);
+        return new QueryResponse(mongoDBQuery.getQueryObject().toJson(), Collections.emptyList());
     }
 
     private opa.datafilter.core.ast.db.query.model.request.PartialRequest convertToOpaPartialRequest(PartialRequest partialRequest) {
-        return modelMapper.map(partialRequest, opa.datafilter.core.ast.db.query.model.request.PartialRequest.class);
+        return new opa.datafilter.core.ast.db.query.model.request.PartialRequest(
+                partialRequest.getQuery(),
+                partialRequest.getInput(),
+                partialRequest.getUnknowns()
+        );
     }
 }

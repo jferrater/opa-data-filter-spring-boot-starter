@@ -5,19 +5,18 @@ import opa.datafilter.core.ast.db.query.model.request.PartialRequest;
 import opa.datafilter.core.ast.db.query.service.OpaClientService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.data.mongodb.core.query.BasicQuery;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -38,14 +37,10 @@ class OpaQueryControllerTest {
     @MockitoBean
     private OpaClientService opaClientService;
     @MockitoBean
-    private ModelMapper modelMapper;
-    @MockitoBean
     private MongoQueryService mongoQueryService;
 
     @Test
     void shouldQueryResponseWithSqlQuey() throws Exception {
-        PartialRequest partialRequest = new PartialRequest();
-        when(modelMapper.map(any(com.github.jferrater.opa.datafilter.query.service.model.PartialRequest.class), eq(PartialRequest.class))).thenReturn(partialRequest);
         when(opaClientService.getExecutableSqlStatements(any(PartialRequest.class))).thenReturn(EXPECTED_SQL_QUERY);
 
         mockMvc.perform(post("/query?type=sql")
@@ -56,9 +51,18 @@ class OpaQueryControllerTest {
     }
 
     @Test
+    void shouldSupportCaseInsensitiveQueryType() throws Exception {
+        when(opaClientService.getExecutableSqlStatements(any(PartialRequest.class))).thenReturn(EXPECTED_SQL_QUERY);
+
+        mockMvc.perform(post("/query?type=SQL")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requestBody()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result", is(EXPECTED_SQL_QUERY)));
+    }
+
+    @Test
     void shouldQueryResponseWithMongoDbQuey() throws Exception {
-        PartialRequest partialRequest = new PartialRequest();
-        when(modelMapper.map(any(com.github.jferrater.opa.datafilter.query.service.model.PartialRequest.class), eq(PartialRequest.class))).thenReturn(partialRequest);
         BasicQuery query = new BasicQuery("{ age : { $lt : 50 }, balance : { $gt : 1000.00 }}");
         when(mongoQueryService.getMongoDBQuery(any(PartialRequest.class))).thenReturn(query);
 
@@ -70,11 +74,27 @@ class OpaQueryControllerTest {
     }
 
     @Test
-    void shouldReturnBadRequest() throws Exception {
+    void shouldReturnBadRequestForInvalidType() throws Exception {
         mockMvc.perform(post("/query?type=notValid")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(requestBody()))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].errorCode", is(400)))
+                .andExpect(jsonPath("$.errors[0].message", containsString("Unsupported query type")));
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenRequestBodyValidationFails() throws Exception {
+        String invalidBody = "{\n" +
+                "  \"input\": {}\n" +
+                "}"; // missing "query" and "unknowns"
+
+        mockMvc.perform(post("/query?type=sql")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(invalidBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].errorCode", is(400)))
+                .andExpect(jsonPath("$.errors[0].message", containsString("Validation failed")));
     }
 
     private String requestBody() {

@@ -1,120 +1,291 @@
-# Data Filtering on Spring Data with Open Policy Agent
-[![Build Status](https://travis-ci.com/jferrater/opa-data-filter-spring-boot-starter.svg?branch=master)](https://travis-ci.com/jferrater/opa-data-filter-spring-boot-starter)
+# Data Filtering for Spring Data with Open Policy Agent (OPA)
 
-### opa-datafilter-jpa-spring-boot-starter 
-[![Maven Central](https://maven-badges.herokuapp.com/maven-central/com.github.jferrater/opa-datafilter-jpa-spring-boot-starter/badge.svg)](https://search.maven.org/artifact/com.github.jferrater/opa-datafilter-jpa-spring-boot-starter/0.5.1/jar)
-[![SonarCloud Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=jferrater_opa-datafilter-jpa-spring-boot-starter&metric=alert_status)](https://sonarcloud.io/dashboard?id=jferrater_opa-datafilter-jpa-spring-boot-starter)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![Java](https://img.shields.io/badge/Java-25%20%7C%2021%20LTS-orange.svg)](https://openjdk.org/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.2-brightgreen.svg)](https://spring.io/projects/spring-boot)
+[![OPA](https://img.shields.io/badge/OPA-v1.22.3-purple.svg)](https://www.openpolicyagent.org/)
+[![Maven Central (Core)](https://img.shields.io/maven-central/v/com.github.jferrater/opa-datafilter-core?label=opa-datafilter-core)](https://search.maven.org/artifact/com.github.jferrater/opa-datafilter-core)
+[![Maven Central (JPA)](https://img.shields.io/maven-central/v/com.github.jferrater/opa-datafilter-jpa-spring-boot-starter?label=opa-datafilter-jpa-spring-boot-starter)](https://search.maven.org/artifact/com.github.jferrater/opa-datafilter-jpa-spring-boot-starter)
+[![Maven Central (Mongo)](https://img.shields.io/maven-central/v/com.github.jferrater/opa-datafilter-mongo-spring-boot-starter?label=opa-datafilter-mongo-spring-boot-starter)](https://search.maven.org/artifact/com.github.jferrater/opa-datafilter-mongo-spring-boot-starter)
 
-### opa-datafilter-mongo-spring-boot-starter
-[![Maven Central](https://maven-badges.herokuapp.com/maven-central/com.github.jferrater/opa-datafilter-mongo-spring-boot-starter/badge.svg)](https://search.maven.org/artifact/com.github.jferrater/opa-datafilter-mongo-spring-boot-starter/0.5.1/jar)
-[![SonarCloud Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=jferrater_opa-datafilter-mongo-spring-boot-starter&metric=alert_status)](https://sonarcloud.io/dashboard?id=jferrater_opa-datafilter-mongo-spring-boot-starter)
+---
 
-### Pre-requisites
-The blog posts below explain enough of the What and Why!
-- Read about Open Policy Agent Partial (OPA) Evaluation blog post [here](https://blog.openpolicyagent.org/partial-evaluation-162750eaf422)
-- Read the sample use case, [Write Policy in OPA. Enforce Policy in SQL](https://blog.openpolicyagent.org/write-policy-in-opa-enforce-policy-in-sql-d9d24db93bf4)
-- The [OPA Compile API](https://www.openpolicyagent.org/docs/latest/rest-api/#compile-api)
-<br>
+## Overview
 
-### The Libraries
-opa-datafilter-jpa-spring-boot-starter and opa-datafilter-mongo-spring-boot-starter are Spring Boot libraries which can be used together with Spring Data JPA and Spring Data MongoDB, respectively, to enforce authorization on data by filtering using OPA Partial Evaluation feature.
-When a user wants to access a protected collection of resources, the libraries create a partial request object which contains about the user and the operation a user wants to perform. The partial request object is
-sent to the OPA [compile API](https://www.openpolicyagent.org/docs/latest/rest-api/#compile-api).
-OPA evaluates the partial request and returns a new and simplified policy that can be evaluated more efficiently than the original policy. These libraries convert
-the new policy, the OPA compile API response, into SQL or MongoDB queries. A filtered collection of data is returned to the user which a user is allowed to see.
+**OPA Data Filter Spring Boot Starter** is a suite of enterprise authorization libraries that bring **Policy-Based Access Control (PBAC)** and **Attribute-Based Access Control (ABAC)** directly into the persistence layer of Spring Data applications using [Open Policy Agent (OPA) Partial Evaluation](https://blog.openpolicyagent.org/partial-evaluation-162750eaf422).
 
-![Spring Boot App with OPA Data Filter](https://github.com/jferrater/opa-data-filter-spring-boot-starter/blob/master/diagram.png)
+### Why OPA Data Filtering?
+Traditional authorization frameworks enforce security after data is retrieved:
+* ❌ **In-Memory Filtering**: Pulling all database records into application memory to filter them leaks unauthorized data over the network and exhausts server memory.
+* ❌ **Hardcoded SQL Constraints**: Writing role checks and SQL `WHERE` clauses into repositories tightly couples business code to authorization logic and causes security policy drift.
 
-### Open Policy Agent Supported Version
- - Tested in OPA v1.22.3 and below (supports OPA v0.20 through v1.22.x)
+### The Solution: Compile Policies into Database Queries
+With OPA Partial Evaluation, policies remain centrally managed in Rego. When a request arrives, OPA compiles the policy against the caller's identity (user, roles, HTTP headers, request path) and returns a simplified Abstract Syntax Tree (AST). These libraries dynamically translate the AST into **JPA Criteria Queries**, **Spring Data MongoDB Criteria**, or **raw SQL**, ensuring the database only fetches records the caller is authorized to view.
 
-### Supported Spring Data `findAll` methods
-The libraries override Spring Data methods:
-- findAll()
-- findAll(Sort sort)
-- findAll(Pageable pageable)
+![Spring Boot App with OPA Data Filter](diagram.png)
 
-## Installation and Usage
-See each individual folder for installation and usage instructions.
-- [opa-datafilter-jpa-spring-boot-starter](opa-datafilter-jpa-spring-boot-starter/README.md)
-- [opa-datafilter-mongo-spring-boot-starter](opa-datafilter-mongo-spring-boot-starter/README.md)
+---
 
-## Query Verification
-To verify how the SQL or MongoDB query looks like, use the [opa-datafilter-datafilter-query-service](opa-datafilter-query-service) or the the docker image, [opa-query-service](https://hub.docker.com/r/jmferrater/opa-query-service). The service provides an API for translating OPA partial request object into a SQL or MongoDB query.
+## Repository Modules
 
-## Configurations
-| Properties                                            | Type                | Default Value                    | Description                                                                                                                                                                                                                                                  | Required |
-|-------------------------------------------------------|---------------------|----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------|
-| opa.authorization.url                                 | String              | http://localhost:8181/v1/compile | The OPA compile API endpoint.                                                                                                                                                                                                                                | Yes      |
-| opa.authorization.data-filter-enabled                 | Boolean             | true                             | Enable OPA data filter authorization                                                                                                                                                                                                                         | No       |
-| opa.partial-request.log-partial-request               | Boolean             | false                            | Log the partial request json which was sent to OPA on std out for debugging                                                                                                                                                                                  | No       |
-| opa.partial-request.query                             | String              |                                  | The query to partially evaluate and compile                                                                                                                                                                                                                  | Yes      |
-| opa.partial-request.unknowns                          | Set<String>         |                                  | The terms to treat as unknown during partial evaluation                                                                                                                                                                                                      | Yes       |
-| opa.partial-request.user-attribute-to-http-header-map | Map<String, String> |                                  | The mapping of user attribute to Http Header. These mappings will be added as subject attributes<br>in the input of the partial request. The key will be set as the attribute name and the value <br>of the Http header will be set as the value of the key. | No       |
+The repository is organized into four modules:
 
+| Module | Purpose |
+|---|---|
+| [`opa-datafilter-core`](opa-datafilter-core/) | Core AST deserializer, predicate converter, SQL statement generator, and OPA compile API client. |
+| [`opa-datafilter-jpa-spring-boot-starter`](opa-datafilter-jpa-spring-boot-starter/) | Spring Data JPA starter providing `OpaDataFilterRepository` and automatic `CriteriaQuery` translation. |
+| [`opa-datafilter-mongo-spring-boot-starter`](opa-datafilter-mongo-spring-boot-starter/) | Spring Data MongoDB starter providing `OpaDataFilterMongoRepository` and dynamic MongoDB `Criteria`. |
+| [`opa-datafilter-query-service`](opa-datafilter-query-service/) | Standalone REST service to preview and debug SQL / MongoDB query translations without a database. |
 
-## Example Spring Boot Applications
-See example Spring Boot microservice applications that use these libraries:
- - [opa-datafilter-jpa-demo](https://github.com/jferrater/opa-data-filter-jpa-demo)
- - [opa-datafilter-mongo-demo](https://github.com/jferrater/opa-data-filter-mongo-demo)
+---
 
-## The Partial Request
+## How It Works
 
-### Default Partial Request
- When the `findAll` method is invoked from `OpaDataFilterRepository` interface, a partial request object is sent
- to the [OPA compile API](https://www.openpolicyagent.org/docs/latest/rest-api/#compile-api) endpoint. The default partial request is the following:
- ````json
-{
-	"query": "data.petclinic.authz.allow = true",
-	"input": {
-		"path": ["pets"],
-		"method": "GET",
-		"subject": {
-			"user": "alice",
-			"jwt": "<jwt token>"
-		}
-	},
-	"unknowns": ["data.pets"]
+```
+1. HTTP Request (GET /pets, Auth: Bearer <jwt>)
+       │
+       ▼
+2. Spring Data Repository: findAll()
+       │
+       ├──▶ DefaultPartialRequest extracts user context and HTTP metadata
+       │
+       ├──▶ OpaClientService sends POST /v1/compile to OPA Server
+       │
+       ├──▶ OPA compiles policy into simplified Disjunctive Normal Form (DNF) AST
+       │
+       ├──▶ PredicateConverter & QueryBuilder map AST into:
+       │      - JPA CriteriaQuery Predicates (for relational databases)
+       │      - Spring Data MongoDB Criteria (for MongoDB)
+       │
+       ▼
+3. Filtered Database Query executes (e.g. WHERE owner = 'alice')
+       │
+       ▼
+4. Only authorized records returned to caller
+```
+
+---
+
+## Quickstart
+
+### 1. Add Dependency
+
+> **Note on Versioning**: Version `1.0.0-SNAPSHOT` is currently under active local development for Java 25 and Spring Boot 4. Ensure your project has `mavenLocal()` added to its repository definitions.
+
+#### Gradle
+```groovy
+repositories {
+    mavenLocal()
+    mavenCentral()
 }
-````
-where: <br>
-- `query` - is the value of `opa.partial-request.query` from the configuration property.
-- `input` - by default http servlet path and method are added as `path` and `method` respectively. The `subject` (the current user) by default has `user` property
-which is derived from Authorization Basic header if it exists and `jwt` property from the Authorization Bearer header if it exists.
-- `unknowns` - the value of `opa.partial-request.unknowns` from the configuration property.
 
-### Adding Attributes to the Default Partial Request
-It is possible to add attributes to the `subject` property of the default partial request. This can be done by mapping the attribute to the Http header using
-a configuration `opa.partial-request.user-attribute-to-http-header-map`. For example:
-````yaml
+dependencies {
+    // For Spring Data JPA
+    implementation 'com.github.jferrater:opa-datafilter-jpa-spring-boot-starter:1.0.0-SNAPSHOT'
+
+    // For Spring Data MongoDB
+    implementation 'com.github.jferrater:opa-datafilter-mongo-spring-boot-starter:1.0.0-SNAPSHOT'
+}
+```
+
+#### Maven
+```xml
+<!-- Spring Data JPA -->
+<dependency>
+    <groupId>com.github.jferrater</groupId>
+    <artifactId>opa-datafilter-jpa-spring-boot-starter</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+</dependency>
+
+<!-- Spring Data MongoDB -->
+<dependency>
+    <groupId>com.github.jferrater</groupId>
+    <artifactId>opa-datafilter-mongo-spring-boot-starter</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+</dependency>
+```
+
+### 2. Configure `application.yml`
+
+```yaml
 opa:
+  authorization:
+    url: http://localhost:8181/v1/compile
+    data-filter-enabled: true
   partial-request:
-    log-partial-request: true
+    query: data.petclinic.authz.allow = true
+    unknowns:
+      - data.pets
+    log-partial-request: false
     user-attribute-to-http-header-map:
-      organization: X-ORG-HEADER
-````
-The `organization` is key of the attribute and the value of the `X-ORG-HEADER` http header is the value of the key. The partial request will
-look like the following:
-````json
-{
-	"query": "data.petclinic.authz.allow = true",
-	"input": {
-		"path": ["pets"],
-		"method": "GET",
-		"subject": {
-			"user": "alice",
-			"attributes": {
-				"organization": "SOMA"
-			}
-		}
-	},
-	"unknowns": ["data.pets"]
+      location: X-User-Location
+```
+
+### 3. Write Rego Policy (Rego v1 Compatible)
+
+```rego
+package petclinic.authz
+
+import rego.v1
+
+default allow := false
+
+# Allow reading pet details if user is the pet owner or clinic veterinarian
+allow if {
+  input.method == "GET"
+  input.path[0] == "pets"
+  some pet in allowed
 }
-````
 
-### Contributors
-- [Joffry Ferrater](https://github.com/jferrater)
-- [Reihmon Estremos](https://github.com/mongkoy)
-- [Jolly Jae Ompod](https://github.com/ompodjol)
-- [Alvin Difuntorum](https://github.com/alvinpd)
+allowed contains pet if {
+  pet := data.pets[_]
+  pet.owner == input.subject.user
+}
 
+allowed contains pet if {
+  pet := data.pets[_]
+  pet.veterinarian == input.subject.user
+  pet.clinic == input.subject.attributes.location
+}
+```
+
+### 4. Use the OPA Repository
+
+#### JPA Example
+```java
+@Repository
+public interface PetRepository extends OpaDataFilterRepository<PetEntity, Long> {
+}
+
+@Configuration
+@EnableJpaRepositories(
+    repositoryFactoryBeanClass = OpaRepositoryFactoryBean.class,
+    basePackages = "com.example.repository"
+)
+public class JpaConfig {
+}
+```
+
+#### MongoDB Example
+```java
+@Repository
+public interface PetRepository extends OpaDataFilterMongoRepository<PetDocument, String> {
+}
+
+@Configuration
+@EnableMongoRepositories(
+    repositoryFactoryBeanClass = OpaMongoRepositoryFactoryBean.class,
+    basePackages = "com.example.repository"
+)
+public class MongoConfig {
+}
+```
+
+Calling `petRepository.findAll()`, `findAll(Sort)`, or `findAll(Pageable)` will automatically enforce the policy filters.
+
+---
+
+## Configuration Reference
+
+| Property | Type | Default | Description | Required |
+|---|---|---|---|---|
+| `opa.authorization.url` | String | `http://localhost:8181/v1/compile` | OPA Compile API endpoint (sidecar or central server) | Yes |
+| `opa.authorization.data-filter-enabled` | Boolean | `true` | Globally enable or disable OPA data filtering | No |
+| `opa.partial-request.query` | String | - | OPA policy query to evaluate (e.g. `data.petclinic.authz.allow = true`) | Yes |
+| `opa.partial-request.unknowns` | Set\<String\> | - | Data collection path treated as unknown (e.g. `["data.pets"]`) | Yes |
+| `opa.partial-request.user-attribute-to-http-header-map` | Map\<String, String\> | - | Maps custom subject attributes to incoming HTTP request header names | No |
+| `opa.partial-request.log-partial-request` | Boolean | `false` | Log formatted JSON partial requests to stdout for debugging | No |
+
+---
+
+## Security & Architectural Guarantees
+
+* **Unconditional Deny Protection**: If a policy evaluates to unconditional deny (empty queries `[]` or null response), `PartialEvaluationException` is thrown, preventing any unauthorized data access.
+* **Unconditional Permit Handling**: If a policy grants unconditional access (e.g. administrator bypass `[[]]`), the query returns all records without redundant WHERE conditions.
+* **Operand Inversion Safety**: Correctly inverts comparison operators when policy terms have reversed operand order (e.g., `10 < pet.age` translates safely to `pets.age > 10`).
+* **Negation Support**: Automatically translates negated rule statements (`not ...`) to inverted operators (`=` ↔ `<>`, `<` ↔ `>=`, etc.).
+* **SQL Injection Defensive Design**: String literals are escaped, numeric/boolean expressions are strongly typed, and `null` values map to `IS NULL` / `IS NOT NULL`.
+* **Zero-Lombok Core**: Completely delomboked with standard Java records and POJOs for native compatibility with modern OpenJDK runtimes (JDK 17, 21 LTS, and 25).
+
+---
+
+## Compatibility Matrix
+
+| Technology | Supported Version |
+|---|---|
+| **Java** | OpenJDK 17, 21 LTS, 25 |
+| **Spring Boot** | 3.x, 4.x |
+| **Open Policy Agent (OPA)** | v0.20 through v1.22.x (Rego v0 and Rego v1) |
+| **Relational Databases** | PostgreSQL, MariaDB, MySQL, H2, and any JPA/Hibernate supported database |
+| **NoSQL Databases** | MongoDB |
+| **Build Tools** | Gradle 8.x / 9.x, Maven |
+
+---
+
+## Query Verification Microservice
+
+To preview and verify SQL and MongoDB query translations without setting up a database, run the [`opa-datafilter-query-service`](opa-datafilter-query-service/):
+
+```bash
+cd opa-datafilter-query-service
+./gradlew bootRun
+```
+
+* **Swagger UI Documentation**: `http://localhost:8727/opa-query-service/v1/swagger-ui.html`
+* **Test SQL translation**: `POST /opa-query-service/v1/query?type=sql`
+* **Test MongoDB translation**: `POST /opa-query-service/v1/query?type=mongodb`
+
+---
+
+## Local Development & Snapshot Publishing
+
+To build, test, and install all `1.0.0-SNAPSHOT` artifacts into your local Maven cache (`~/.m2/repository`) for downstream application consumption:
+
+```bash
+# 1. Publish core translation engine
+cd opa-datafilter-core && ./gradlew clean test publishToMavenLocal
+
+# 2. Publish Spring Data JPA starter
+cd ../opa-datafilter-jpa-spring-boot-starter && ./gradlew clean test publishToMavenLocal
+
+# 3. Publish Spring Data MongoDB starter
+cd ../opa-datafilter-mongo-spring-boot-starter && ./gradlew clean test publishToMavenLocal
+```
+
+Consuming demo apps or services simply need `mavenLocal()` declared before `mavenCentral()`:
+```groovy
+repositories {
+    mavenLocal()
+    mavenCentral()
+}
+```
+
+---
+
+## Building & Testing
+
+```bash
+# Run unit tests across all modules
+cd opa-datafilter-core && ./gradlew test
+cd ../opa-datafilter-jpa-spring-boot-starter && ./gradlew test
+cd ../opa-datafilter-mongo-spring-boot-starter && ./gradlew test
+cd ../opa-datafilter-query-service && ./gradlew test
+
+# Run integration tests (requires Docker for OPA v1.22.3, Postgres, MariaDB, Mongo)
+cd opa-datafilter-core && ./gradlew integrationTest
+cd ../opa-datafilter-mongo-spring-boot-starter && ./gradlew integrationTest
+```
+
+---
+
+## Example Applications
+
+Explore working demo microservices demonstrating end-to-end integration:
+* [opa-data-filter-jpa-demo](https://github.com/jferrater/opa-data-filter-jpa-demo)
+* [opa-data-filter-mongo-demo](https://github.com/jferrater/opa-data-filter-mongo-demo)
+
+---
+
+## License
+
+This project is licensed under the Apache License, Version 2.0. See the [LICENSE](LICENSE) file for details.

@@ -23,6 +23,7 @@ import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import java.io.IOException;
+import java.util.List;
 
 import static com.github.jferrater.opadatafilterjpaspringbootstarter.repository.TestBase.opaCompilerResponse;
 import static org.hamcrest.CoreMatchers.is;
@@ -218,6 +219,51 @@ class TypedQueryBuilderTest {
 
         Predicate result = target.createPredicate(sqlPredicate1, root);
         assertThat(result, is(notNullValue()));
+    }
+
+    @Test
+    void shouldCreatePredicateNotEqualOperator() {
+        Root<PetEntity> root = getPetEntityRoot();
+        SqlPredicate sqlPredicate = new SqlPredicate("pets.owner", "<>", "bob");
+
+        Predicate result = target.createPredicate(sqlPredicate, root);
+        assertThat(result, is(notNullValue()));
+    }
+
+    @Test
+    void shouldCreatePredicateIsNullAndIsNotNull() {
+        Root<PetEntity> root = getPetEntityRoot();
+        SqlPredicate isNullPred = new SqlPredicate("pets.owner", "=", null);
+        SqlPredicate isNotNullPred = new SqlPredicate("pets.owner", "<>", null);
+
+        assertThat(target.createPredicate(isNullPred, root), is(notNullValue()));
+        assertThat(target.createPredicate(isNotNullPred, root), is(notNullValue()));
+    }
+
+    @Test
+    void shouldHandleUnconditionalTrueResponse() {
+        OpaCompilerResponse trueResponse = new OpaCompilerResponse();
+        opa.datafilter.core.ast.db.query.model.response.Result trueResult = new opa.datafilter.core.ast.db.query.model.response.Result();
+        trueResult.setQueries(List.of(List.of())); // queries: [[]]
+        trueResponse.setResult(trueResult);
+
+        TypedQueryBuilder<PetEntity> builder = new TypedQueryBuilder<>(trueResponse, entityManager);
+        TypedQuery<PetEntity> query = builder.getTypedQuery(PetEntity.class, Sort.unsorted());
+        assertThat(query, is(notNullValue()));
+    }
+
+    @Test
+    void shouldThrowPartialEvaluationExceptionOnEmptyQueries() {
+        OpaCompilerResponse emptyResponse = new OpaCompilerResponse();
+        opa.datafilter.core.ast.db.query.model.response.Result emptyResult = new opa.datafilter.core.ast.db.query.model.response.Result();
+        emptyResult.setQueries(List.of());
+        emptyResponse.setResult(emptyResult);
+
+        TypedQueryBuilder<PetEntity> builder = new TypedQueryBuilder<>(emptyResponse, entityManager);
+        org.junit.jupiter.api.Assertions.assertThrows(
+                opa.datafilter.core.ast.db.query.exception.PartialEvauationException.class,
+                () -> builder.getTypedQuery(PetEntity.class, Sort.unsorted())
+        );
     }
 
     private Root<PetEntity> getPetEntityRoot() {

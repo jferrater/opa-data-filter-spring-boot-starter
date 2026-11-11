@@ -2,7 +2,7 @@ package com.github.jferrater.opadatafiltermongospringbootstarter.query;
 
 import opa.datafilter.core.ast.db.query.PredicateConverter;
 import opa.datafilter.core.ast.db.query.elements.SqlPredicate;
-import opa.datafilter.core.ast.db.query.exception.PartialEvauationException;
+import opa.datafilter.core.ast.db.query.exception.PartialEvaluationException;
 import opa.datafilter.core.ast.db.query.model.response.OpaCompilerResponse;
 import opa.datafilter.core.ast.db.query.model.response.Predicate;
 import org.slf4j.Logger;
@@ -11,19 +11,23 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 
 import java.util.List;
+import java.util.Objects;
 
 import static java.util.stream.Collectors.toList;
 import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
 /**
+ * Translates OPA compiler AST response into Spring Data MongoDB {@link Query} and {@link Criteria}.
+ * Handles nested document dot-notation, not-equal operators, and unconditional evaluation.
+ *
  * @author joffryferrater
  */
 public class AstToMongoDBQuery {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AstToMongoDBQuery.class);
 
-    private OpaCompilerResponse opaCompilerResponse;
+    private final OpaCompilerResponse opaCompilerResponse;
 
     public AstToMongoDBQuery(OpaCompilerResponse opaCompilerResponse) {
         this.opaCompilerResponse = opaCompilerResponse;
@@ -31,9 +35,18 @@ public class AstToMongoDBQuery {
 
     public Query createQuery() {
         if (opaCompilerResponse == null || opaCompilerResponse.getResult() == null || opaCompilerResponse.getResult().getQueries() == null) {
-            throw new PartialEvauationException("The Open Policy Agent partial evaluation has returned an empty result");
+            throw new PartialEvaluationException("The Open Policy Agent partial evaluation has returned an empty result");
         }
         List<List<Predicate>> predicates = opaCompilerResponse.getResult().getQueries();
+        if (predicates.isEmpty()) {
+            throw new PartialEvaluationException("The Open Policy Agent partial evaluation has returned an empty result");
+        }
+
+        // If any branch in DNF is unconditionally true ([]), the entire query evaluates to unconstrained permit
+        if (predicates.stream().anyMatch(q -> q == null || q.isEmpty())) {
+            return new Query();
+        }
+
         List<Criteria> criteriaList = predicates.stream()
                 .map(this::chainCriteriaByAndOperator)
                 .collect(toList());
@@ -42,9 +55,11 @@ public class AstToMongoDBQuery {
     }
 
     Criteria chainCriteriaByOrOperator(List<Criteria> criteriaList) {
-        Criteria[] criteriaArray = criteriaList.toArray(Criteria[]::new);
+        Criteria[] criteriaArray = criteriaList.stream()
+                .filter(Objects::nonNull)
+                .toArray(Criteria[]::new);
         if (criteriaArray.length == 0) {
-            throw new PartialEvauationException("The Open Policy Agent partial evaluation has returned an empty result");
+            throw new PartialEvaluationException("The Open Policy Agent partial evaluation has returned an empty result");
         } else if (criteriaArray.length == 1) {
             return criteriaArray[0];
         } else {
@@ -57,31 +72,23 @@ public class AstToMongoDBQuery {
     Criteria chainCriteriaByAndOperator(List<Predicate> predicates) {
         List<SqlPredicate> sqlPredicates = predicates.stream()
                 .map(predicate -> new PredicateConverter(predicate).astToSqlPredicate())
+                .filter(Objects::nonNull)
                 .collect(toList());
-        Criteria result = new Criteria();
         if (sqlPredicates.isEmpty()) {
-            return result;
+            return new Criteria();
         }
-        SqlPredicate firstIndexSqlPredicate = sqlPredicates.get(0);
-        Criteria whereCriteria = initialCriteria(firstIndexSqlPredicate);
-        int size = sqlPredicates.size();
-        //If there is only one predicate return the 'where' criteria
-        if (size == 1) {
-            return whereCriteria;
+
+        Criteria whereCriteria = initialCriteria(sqlPredicates.get(0));
+        for (int x = 1; x < sqlPredicates.size(); x++) {
+            whereCriteria = andCriteria(sqlPredicates.get(x), whereCriteria);
         }
-        //Add the succeeding criteria to 'and' operation
-        for (int x = 1; x < size; x++) {
-            SqlPredicate sqlPredicate = sqlPredicates.get(x);
-            result = andCriteria(sqlPredicate, whereCriteria);
-        }
-        return result;
+        return whereCriteria;
     }
 
     Criteria initialCriteria(SqlPredicate sqlPredicate) {
         String attributeName = getAttributeName(sqlPredicate);
         Criteria criteria = where(attributeName);
-        criteria = createComparisonCriteria(sqlPredicate, criteria);
-        return criteria;
+        return createComparisonCriteria(sqlPredicate, criteria);
     }
 
     Criteria andCriteria(SqlPredicate sqlPredicate, Criteria whereCriteria) {
@@ -90,9 +97,20 @@ public class AstToMongoDBQuery {
         return createComparisonCriteria(sqlPredicate, criteria);
     }
 
+    /**
+     * Extracts MongoDB attribute path by stripping collection prefix (e.g. "pets.owner" -> "owner",
+     * "pets.address.city" -> "address.city", "owner" -> "owner").
+     */
     private String getAttributeName(SqlPredicate sqlPredicate) {
         String leftExpression = sqlPredicate.getLeftExpression();
-        return leftExpression.split("\\.")[1];
+        if (leftExpression == null || leftExpression.isBlank()) {
+            return "";
+        }
+        int firstDot = leftExpression.indexOf('.');
+        if (firstDot >= 0 && firstDot < leftExpression.length() - 1) {
+            return leftExpression.substring(firstDot + 1);
+        }
+        return leftExpression;
     }
 
     private Criteria createComparisonCriteria(SqlPredicate sqlPredicate, Criteria criteria) {
@@ -100,23 +118,21 @@ public class AstToMongoDBQuery {
         Object rightExpression = sqlPredicate.getRightExpression();
         switch (operator) {
             case "=":
-                criteria = criteria.is(rightExpression);
-                break;
+                return criteria.is(rightExpression);
+            case "<>":
+            case "!=":
+                return criteria.ne(rightExpression);
             case "<":
-                criteria = criteria.lt(rightExpression);
-                break;
+                return criteria.lt(rightExpression);
             case "<=":
-                criteria = criteria.lte(rightExpression);
-                break;
+                return criteria.lte(rightExpression);
             case ">":
-                criteria = criteria.gt(rightExpression);
-                break;
+                return criteria.gt(rightExpression);
             case ">=":
-                criteria = criteria.gte(rightExpression);
-                break;
+                return criteria.gte(rightExpression);
             default:
-                LOGGER.warn("Mongo DB criteria equivalent of SQL operator '{}' is not yet supported", operator);
+                LOGGER.warn("MongoDB criteria equivalent of SQL operator '{}' is not supported", operator);
+                return criteria;
         }
-        return criteria;
     }
 }

@@ -9,11 +9,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.modelmapper.ModelMapper;
 import org.springframework.data.mongodb.core.query.BasicQuery;
+
+import java.util.Map;
+import java.util.Set;
 
 import static org.hamcrest.CoreMatchers.*;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 /**
@@ -27,31 +31,42 @@ class QueryServiceTest {
     @Mock
     private OpaClientService opaClientService;
     @Mock
+    @SuppressWarnings("rawtypes")
     private MongoQueryService mongoQueryService;
 
     @BeforeEach
     void setUp() {
-        target = new QueryService(opaClientService, mongoQueryService, new ModelMapper());
+        target = new QueryService(opaClientService, mongoQueryService);
     }
 
     @Test
     void shouldReturnSqlQuery() {
-        opa.datafilter.core.ast.db.query.model.request.PartialRequest opaPartialRequest = new opa.datafilter.core.ast.db.query.model.request.PartialRequest();
-        when(opaClientService.getExecutableSqlStatements(opaPartialRequest)).thenReturn("SELECT * from pets WHERE pets.name == 'fluffy'");
+        when(opaClientService.getExecutableSqlStatements(any(opa.datafilter.core.ast.db.query.model.request.PartialRequest.class)))
+                .thenReturn("SELECT * FROM pets WHERE pets.name = 'fluffy';");
 
-        QueryResponse result = target.getSqlQuery(new PartialRequest());
+        PartialRequest request = new PartialRequest("data.pets.allow", Map.of(), Set.of("data.pets"));
+        QueryResponse result = target.getSqlQuery(request);
 
         assertThat(result, is(notNullValue()));
+        assertThat(result.getResult(), is("SELECT * FROM pets WHERE pets.name = 'fluffy';"));
     }
 
     @Test
     void shouldReturnMongoDbQuery() {
-        opa.datafilter.core.ast.db.query.model.request.PartialRequest opaPartialRequest = new opa.datafilter.core.ast.db.query.model.request.PartialRequest();
         BasicQuery query = new BasicQuery("{ age : { $lt : 50 }, balance : { $gt : 1000.00 }}");
-        when(mongoQueryService.getMongoDBQuery(opaPartialRequest)).thenReturn(query);
+        when(mongoQueryService.getMongoDBQuery(any(opa.datafilter.core.ast.db.query.model.request.PartialRequest.class)))
+                .thenReturn(query);
 
-        QueryResponse result = target.getMongoDbQuery(new PartialRequest());
+        PartialRequest request = new PartialRequest("data.pets.allow", Map.of(), Set.of("data.pets"));
+        QueryResponse result = target.getMongoDbQuery(request);
 
         assertThat(result, is(notNullValue()));
+        assertThat(result.getResult(), is(query.getQueryObject().toJson()));
+    }
+
+    @Test
+    void shouldThrowIllegalArgumentExceptionOnNullRequest() {
+        assertThrows(IllegalArgumentException.class, () -> target.getSqlQuery(null));
+        assertThrows(IllegalArgumentException.class, () -> target.getMongoDbQuery(null));
     }
 }

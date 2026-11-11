@@ -126,4 +126,41 @@ class AstToMongoDBQueryTest {
         String result = query.getQueryObject().toJson();
         assertThat(result, is("{\"$or\": [{\"owner\": \"alice\", \"name\": \"fluffy\"}, {\"veterinarian\": \"alice\", \"clinic\": \"SOMA\", \"name\": \"fluffy\"}]}"));
     }
+
+    @Test
+    void shouldConvertNotEqualOperatorToMongoDbCriteria() {
+        SqlPredicate sqlPredicate = new SqlPredicate("pets.owner", "<>", "bob");
+        Criteria criteria = target.initialCriteria(sqlPredicate);
+        assertThat(criteria.getCriteriaObject().toJson(), is("{\"owner\": {\"$ne\": \"bob\"}}"));
+    }
+
+    @Test
+    void shouldHandleNestedDocumentPath() {
+        SqlPredicate sqlPredicate = new SqlPredicate("pets.address.city", "=", "Stockholm");
+        Criteria criteria = target.initialCriteria(sqlPredicate);
+        assertThat(criteria.getCriteriaObject().toJson(), is("{\"address.city\": \"Stockholm\"}"));
+    }
+
+    @Test
+    void shouldHandleUnconditionalTrueResponse() {
+        OpaCompilerResponse trueResponse = new OpaCompilerResponse();
+        opa.datafilter.core.ast.db.query.model.response.Result trueResult = new opa.datafilter.core.ast.db.query.model.response.Result();
+        trueResult.setQueries(List.of(List.of())); // queries: [[]]
+        trueResponse.setResult(trueResult);
+
+        AstToMongoDBQuery queryBuilder = new AstToMongoDBQuery(trueResponse);
+        Query query = queryBuilder.createQuery();
+        assertThat(query.getQueryObject().toJson(), is("{}"));
+    }
+
+    @Test
+    void shouldThrowPartialEvaluationExceptionOnEmptyQueries() {
+        OpaCompilerResponse emptyResponse = new OpaCompilerResponse();
+        opa.datafilter.core.ast.db.query.model.response.Result emptyResult = new opa.datafilter.core.ast.db.query.model.response.Result();
+        emptyResult.setQueries(List.of());
+        emptyResponse.setResult(emptyResult);
+
+        AstToMongoDBQuery queryBuilder = new AstToMongoDBQuery(emptyResponse);
+        assertThrows(PartialEvauationException.class, queryBuilder::createQuery);
+    }
 }

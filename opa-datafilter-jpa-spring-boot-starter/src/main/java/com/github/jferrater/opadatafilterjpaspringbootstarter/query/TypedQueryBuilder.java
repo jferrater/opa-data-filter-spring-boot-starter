@@ -2,7 +2,7 @@ package com.github.jferrater.opadatafilterjpaspringbootstarter.query;
 
 import opa.datafilter.core.ast.db.query.PredicateConverter;
 import opa.datafilter.core.ast.db.query.elements.SqlPredicate;
-import opa.datafilter.core.ast.db.query.exception.PartialEvauationException;
+import opa.datafilter.core.ast.db.query.exception.PartialEvaluationException;
 import opa.datafilter.core.ast.db.query.model.response.OpaCompilerResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,6 +13,8 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import java.util.List;
@@ -22,8 +24,12 @@ import static java.util.stream.Collectors.toList;
 import static org.springframework.data.jpa.repository.query.QueryUtils.toOrders;
 
 /**
+ * Builds JPA {@link TypedQuery} from OPA compiler response AST.
+ * Handles nested attribute paths, operand inversions, relational operators, and unconditional evaluation.
+ *
  * @author joffryferrater
- * @param <T> The class type
+ *
+ * @param <T> The domain entity type
  */
 public class TypedQueryBuilder<T> {
 
@@ -37,13 +43,13 @@ public class TypedQueryBuilder<T> {
         this.entityManager = entityManager;
     }
 
-    public <S extends T>TypedQuery<S> getTypedQuery(Class<S> domainClass, Sort sort){
+    public <S extends T> TypedQuery<S> getTypedQuery(Class<S> domainClass, Sort sort) {
         CriteriaBuilder criteriaBuilder = entityManager.getCriteriaBuilder();
         CriteriaQuery<S> criteriaQuery = criteriaBuilder.createQuery(domainClass);
 
         Root<S> root = applyPredicates(domainClass, criteriaQuery);
         criteriaQuery.select(root);
-        if(sort.isSorted()) {
+        if (sort.isSorted()) {
             criteriaQuery.orderBy(toOrders(sort, root, criteriaBuilder));
         }
         return entityManager.createQuery(criteriaQuery);
@@ -54,15 +60,27 @@ public class TypedQueryBuilder<T> {
         Assert.notNull(criteriaQuery, "CriteriaQuery must not be null!");
 
         Root<U> root = criteriaQuery.from(domainClass);
+        if (isUnconditionallyTrue()) {
+            return root;
+        }
+
         Predicate predicate = orPredicates(root);
-        if(predicate == null) {
-            throw new PartialEvauationException("The OPA partial evaluation returns empty result. User may not have permissions!");
+        if (predicate == null) {
+            throw new PartialEvaluationException("The OPA partial evaluation returns empty result. User may not have permissions!");
         }
         criteriaQuery.where(predicate);
         return root;
     }
 
-    <S extends T>Predicate orPredicates(Root<S> root) {
+    private boolean isUnconditionallyTrue() {
+        if (opaCompilerResponse == null || opaCompilerResponse.getResult() == null || opaCompilerResponse.getResult().getQueries() == null) {
+            return false;
+        }
+        List<List<opa.datafilter.core.ast.db.query.model.response.Predicate>> queries = opaCompilerResponse.getResult().getQueries();
+        return !queries.isEmpty() && queries.stream().anyMatch(q -> q == null || q.isEmpty());
+    }
+
+    <S extends T> Predicate orPredicates(Root<S> root) {
         if (opaCompilerResponse == null || opaCompilerResponse.getResult() == null || opaCompilerResponse.getResult().getQueries() == null) {
             return null;
         }
@@ -81,8 +99,11 @@ public class TypedQueryBuilder<T> {
         return criteriaBuilder.or(predicates);
     }
 
-    <S extends T>Predicate andPredicates(List<opa.datafilter.core.ast.db.query.model.response.Predicate> opaPredicateObjList, Root<S> root){
+    <S extends T> Predicate andPredicates(List<opa.datafilter.core.ast.db.query.model.response.Predicate> opaPredicateObjList, Root<S> root) {
         List<Predicate> predicates = getPredicatesFromOpaResponse(opaPredicateObjList, root);
+        if (predicates.isEmpty()) {
+            return null;
+        }
         CriteriaBuilder criteriaBuilder = entityManager.getCriteriaBuilder();
         return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
     }
@@ -92,7 +113,9 @@ public class TypedQueryBuilder<T> {
             Root<U> root) {
         return opaPredicateObjList.stream()
                 .map(opaPredicate -> new PredicateConverter(opaPredicate).astToSqlPredicate())
+                .filter(Objects::nonNull)
                 .map(sqlPredicate -> createPredicate(sqlPredicate, root))
+                .filter(Objects::nonNull)
                 .collect(toList());
     }
 
@@ -100,88 +123,70 @@ public class TypedQueryBuilder<T> {
         CriteriaBuilder criteriaBuilder = entityManager.getCriteriaBuilder();
         String operator = sqlPredicate.getOperator();
         String leftExpression = sqlPredicate.getLeftExpression();
-        String attributeName = leftExpression.split("\\.")[1];
+        Path<?> path = getPath(root, leftExpression);
         Object rightExpression = sqlPredicate.getRightExpression();
-        Predicate predicate = null;
+
+        if (rightExpression == null) {
+            if ("=".equals(operator)) {
+                return criteriaBuilder.isNull(path);
+            } else if ("<>".equals(operator) || "!=".equals(operator)) {
+                return criteriaBuilder.isNotNull(path);
+            }
+        }
+
         switch (operator) {
             case "=":
-                predicate = criteriaBuilder.equal(root.get(attributeName), rightExpression);
-                break;
+                return criteriaBuilder.equal(path, rightExpression);
+            case "<>":
+            case "!=":
+                return criteriaBuilder.notEqual(path, rightExpression);
             case "<":
-                predicate = getLTPredicateFromExpression(attributeName, rightExpression, root);
-                break;
             case "<=":
-                predicate = getLTEPredicateFromExpression(attributeName, rightExpression, root);
-                break;
             case ">":
-                predicate = getGTPredicateFromExpression(attributeName, rightExpression, root);
-                break;
             case ">=":
-                predicate = getGTEPredicateFromExpression(attributeName, rightExpression, root);
-                break;
+                return createComparisonPredicate(operator, path, rightExpression);
             default:
-                LOGGER.warn("Criteria equivalent of SQL operator '{}' is not yet supported", operator);
+                LOGGER.warn("Criteria equivalent of SQL operator '{}' is not supported", operator);
+                return null;
         }
-        return predicate;
     }
 
-    <U extends T> Predicate getLTPredicateFromExpression(String attributeName, Object rightExpression, Root<U> root) {
-        CriteriaBuilder criteriaBuilder = entityManager.getCriteriaBuilder();
-        Predicate predicate = null;
-        if(rightExpression.getClass().isAssignableFrom(Long.class)) {
-            predicate = criteriaBuilder.lessThan(root.get(attributeName), (Long) rightExpression);
-        } else if(rightExpression.getClass().isAssignableFrom(Integer.class)) {
-            predicate = criteriaBuilder.lessThan(root.get(attributeName), (Integer) rightExpression);
-        } else if(rightExpression.getClass().isAssignableFrom(Double.class)) {
-            predicate = criteriaBuilder.lessThan(root.get(attributeName), (Double) rightExpression);
-        } else {
-            LOGGER.warn("Unknown data type: {}", rightExpression);
+    /**
+     * Resolves dot-notated attribute paths on the entity Root, supporting nested entities or embedded fields.
+     */
+    private <U extends T> Path<?> getPath(Root<U> root, String leftExpression) {
+        if (leftExpression == null || leftExpression.isBlank()) {
+            throw new IllegalArgumentException("Left expression in predicate cannot be null or empty");
         }
-        return predicate;
+        String[] segments = leftExpression.split("\\.");
+        int startIndex = (segments.length > 1) ? 1 : 0;
+        Path<?> path = root.get(segments[startIndex]);
+        for (int i = startIndex + 1; i < segments.length; i++) {
+            path = path.get(segments[i]);
+        }
+        return path;
     }
 
-    <U extends T> Predicate getLTEPredicateFromExpression(String attributeName, Object rightExpression, Root<U> root) {
-        CriteriaBuilder criteriaBuilder = entityManager.getCriteriaBuilder();
-        Predicate predicate = null;
-        if(rightExpression.getClass().isAssignableFrom(Long.class)) {
-            predicate = criteriaBuilder.lessThanOrEqualTo(root.get(attributeName), (Long) rightExpression);
-        } else if(rightExpression.getClass().isAssignableFrom(Integer.class)) {
-            predicate = criteriaBuilder.lessThanOrEqualTo(root.get(attributeName), (Integer) rightExpression);
-        } else if(rightExpression.getClass().isAssignableFrom(Double.class)) {
-            predicate = criteriaBuilder.lessThanOrEqualTo(root.get(attributeName), (Double) rightExpression);
-        } else {
-            LOGGER.warn("Unknown data type: {}", rightExpression);
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private Predicate createComparisonPredicate(String operator, Path<?> path, Object rightExpression) {
+        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+        if (rightExpression instanceof Comparable) {
+            Comparable comp = (Comparable) rightExpression;
+            Expression<Comparable> compPath = (Expression<Comparable>) (Expression<?>) path;
+            switch (operator) {
+                case "<":
+                    return cb.lessThan(compPath, comp);
+                case "<=":
+                    return cb.lessThanOrEqualTo(compPath, comp);
+                case ">":
+                    return cb.greaterThan(compPath, comp);
+                case ">=":
+                    return cb.greaterThanOrEqualTo(compPath, comp);
+                default:
+                    return null;
+            }
         }
-        return predicate;
-    }
-
-    <U extends T> Predicate getGTPredicateFromExpression(String attributeName, Object rightExpression, Root<U> root) {
-        CriteriaBuilder criteriaBuilder = entityManager.getCriteriaBuilder();
-        Predicate predicate = null;
-        if(rightExpression.getClass().isAssignableFrom(Long.class)) {
-            predicate = criteriaBuilder.greaterThan(root.get(attributeName), (Long) rightExpression);
-        } else if(rightExpression.getClass().isAssignableFrom(Integer.class)) {
-            predicate = criteriaBuilder.greaterThan(root.get(attributeName), (Integer) rightExpression);
-        } else if(rightExpression.getClass().isAssignableFrom(Double.class)) {
-            predicate = criteriaBuilder.greaterThan(root.get(attributeName), (Double) rightExpression);
-        } else {
-            LOGGER.warn("Unknown data type: {}", rightExpression);
-        }
-        return predicate;
-    }
-
-    <U extends T> Predicate getGTEPredicateFromExpression(String attributeName, Object rightExpression, Root<U> root) {
-        CriteriaBuilder criteriaBuilder = entityManager.getCriteriaBuilder();
-        Predicate predicate = null;
-        if(rightExpression.getClass().isAssignableFrom(Long.class)) {
-            predicate = criteriaBuilder.greaterThanOrEqualTo(root.get(attributeName), (Long) rightExpression);
-        } else if(rightExpression.getClass().isAssignableFrom(Integer.class)) {
-            predicate = criteriaBuilder.greaterThanOrEqualTo(root.get(attributeName), (Integer) rightExpression);
-        } else if(rightExpression.getClass().isAssignableFrom(Double.class)) {
-            predicate = criteriaBuilder.greaterThanOrEqualTo(root.get(attributeName), (Double) rightExpression);
-        } else {
-            LOGGER.warn("Unknown data type: {}", rightExpression);
-        }
-        return predicate;
+        LOGGER.warn("Operator '{}' not supported for non-comparable expression: {}", operator, rightExpression);
+        return null;
     }
 }

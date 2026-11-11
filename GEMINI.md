@@ -38,7 +38,7 @@ opa-data-filter-spring-boot-starter/
 └── opa-datafilter-query-service/          # Standalone REST API service for query verification
 ```
 
-### 1. `opa-datafilter-core` (`com.github.jferrater:opa-datafilter-core:0.5.1`)
+### 1. `opa-datafilter-core` (`com.github.jferrater:opa-datafilter-core:1.0.0-SNAPSHOT`)
 - **Package**: `opa.datafilter.core.ast.db.query.*`
 - **Role**: The foundational engine used by both starters and the query service.
 - **Key Components**:
@@ -49,7 +49,7 @@ opa-data-filter-spring-boot-starter/
   - `AstToSql`: Translates AST responses into raw SQL queries (`SELECT * FROM table WHERE ...`).
   - `OpaConfig` & `PartialRequestConfig`: `@ConfigurationProperties` for OPA connection and request metadata.
 
-### 2. `opa-datafilter-jpa-spring-boot-starter` (`com.github.jferrater:opa-datafilter-jpa-spring-boot-starter:0.5.1`)
+### 2. `opa-datafilter-jpa-spring-boot-starter` (`com.github.jferrater:opa-datafilter-jpa-spring-boot-starter:1.0.0-SNAPSHOT`)
 - **Package**: `com.github.jferrater.opadatafilterjpaspringbootstarter.*`
 - **Role**: Enforces OPA data filtering on Spring Data JPA repositories.
 - **Key Components**:
@@ -61,7 +61,7 @@ opa-data-filter-spring-boot-starter/
   - `OpaRepositoryFactoryBean` & `OpaRepositoryFactory`: Factory beans configuring Spring Data JPA to use `OpaDataFilterRepositoryImpl`.
   - `META-INF/spring.factories`: Auto-configures `PersistenceConfig` and `QueryService`.
 
-### 3. `opa-datafilter-mongo-spring-boot-starter` (`com.github.jferrater:opa-datafilter-mongo-spring-boot-starter:0.5.1`)
+### 3. `opa-datafilter-mongo-spring-boot-starter` (`com.github.jferrater:opa-datafilter-mongo-spring-boot-starter:1.0.0-SNAPSHOT`)
 - **Package**: `com.github.jferrater.opadatafiltermongospringbootstarter.*`
 - **Role**: Enforces OPA data filtering on Spring Data MongoDB repositories.
 - **Key Components**:
@@ -72,7 +72,7 @@ opa-data-filter-spring-boot-starter/
   - `OpaMongoRepositoryFactoryBean` & `OpaMongoRepositoryFactory`: Custom MongoDB repository factory beans.
   - `META-INF/spring.factories`: Auto-configures `MongoRepositoryConfig` and `MongoQueryService`.
 
-### 4. `opa-datafilter-query-service` (`com.github.jferrater:opa-datafilter-query-service:0.2.0`)
+### 4. `opa-datafilter-query-service` (`com.github.jferrater:opa-datafilter-query-service:1.0.0-SNAPSHOT`)
 - **Package**: `com.github.jferrater.opa.datafilter.query.service.*`
 - **Role**: Standalone Spring Boot REST application for debugging and query verification.
 - **Port / Path**: Port `8727`, servlet context path `/opa-query-service/v1`.
@@ -151,7 +151,7 @@ The libraries are configured via `application.yml` or `application.properties`:
 ## Development Guidelines & Conventions
 
 - **Inter-module Dependency**:
-  The starter modules depend on `opa-datafilter-core` via Maven coordinates (`com.github.jferrater:opa-datafilter-core:0.5.1`). In multi-module development, local updates to `opa-datafilter-core` are published to Maven Local (`~/.m2/repository`) and picked up via `repositories { mavenLocal() }`.
+  The starter modules depend on `opa-datafilter-core` via Maven coordinates (`com.github.jferrater:opa-datafilter-core:1.0.0-SNAPSHOT`). In multi-module development, local updates to `opa-datafilter-core` are published to Maven Local (`~/.m2/repository`) and picked up via `repositories { mavenLocal() }`.
 - **Spring Data Repository Customization**:
   Custom starter functionality is plugged into Spring Data by overriding the `repositoryFactoryBeanClass` in `@EnableJpaRepositories` (`OpaRepositoryFactoryBean.class`) or `@EnableMongoRepositories` (`OpaMongoRepositoryFactoryBean.class`).
 - **Code Standards**:
