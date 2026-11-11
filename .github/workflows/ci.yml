@@ -1,0 +1,55 @@
+name: CI - Build & Test
+
+on:
+  push:
+    branches: [ master, main ]
+  pull_request:
+    branches: [ master, main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: Build & Run All Tests (Java 25)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Ensure Gradle wrappers are executable
+        run: find . -name "gradlew" -exec chmod +x {} +
+
+      - name: 1. Build, Unit Test & Integration Test (opa-datafilter-core)
+        run: |
+          cd opa-datafilter-core
+          ./gradlew test publishToMavenLocal integrationTest --no-daemon
+
+      - name: 2. Build, Unit Test & Publish (opa-datafilter-jpa-spring-boot-starter)
+        run: |
+          cd opa-datafilter-jpa-spring-boot-starter
+          ./gradlew test publishToMavenLocal --no-daemon
+
+      - name: 3. Build, Unit Test & Integration Test (opa-datafilter-mongo-spring-boot-starter)
+        run: |
+          cd opa-datafilter-mongo-spring-boot-starter
+          ./gradlew test publishToMavenLocal integrationTest --no-daemon
+
+      - name: 4. Build & Unit Test (opa-datafilter-query-service)
+        run: |
+          cd opa-datafilter-query-service
+          ./gradlew test --no-daemon
+
+      - name: Upload Test Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-test-reports
+          path: '**/build/reports/tests/**'
+          retention-days: 7

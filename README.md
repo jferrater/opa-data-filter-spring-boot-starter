@@ -1,5 +1,6 @@
 # Data Filtering for Spring Data with Open Policy Agent (OPA)
 
+[![CI](https://github.com/jferrater/opa-data-filter-spring-boot-starter/actions/workflows/ci.yml/badge.svg)](https://github.com/jferrater/opa-data-filter-spring-boot-starter/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Java](https://img.shields.io/badge/Java-25%20%7C%2021%20LTS-orange.svg)](https://openjdk.org/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.2-brightgreen.svg)](https://spring.io/projects/spring-boot)
