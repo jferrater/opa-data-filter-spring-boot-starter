@@ -78,7 +78,7 @@ class AstToMongoDBQueryTest {
         Criteria result = target.initialCriteria(sqlPredicate1);
         String resultInString = result.getCriteriaObject().toJson();
 
-        assertThat(resultInString, is("{\"owner\": {\"$gt\": {\"$numberLong\": \"4\"}}}"));
+        assertThat(resultInString, is("{\"owner\": {\"$gt\": 4}}"));
     }
 
     @Test

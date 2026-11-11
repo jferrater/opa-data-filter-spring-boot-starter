@@ -28,7 +28,7 @@ class CustomExceptionHandlerTest {
         ResponseEntity<QueryResponse> result = target.handleOpaClientException(new OpaClientException("opaclientexception"));
 
         assertThat(result, is(notNullValue()));
-        assertThat(result.getStatusCodeValue(), is(500));
+        assertThat(result.getStatusCode().value(), is(500));
     }
 
     @Test
@@ -36,7 +36,7 @@ class CustomExceptionHandlerTest {
         ResponseEntity<QueryResponse> result = target.handlePartialEvaluationException(new PartialEvauationException("partialEvaluationExceptio"));
 
         assertThat(result, is(notNullValue()));
-        assertThat(result.getStatusCodeValue(), is(500));
+        assertThat(result.getStatusCode().value(), is(500));
     }
 
     @Test
@@ -44,7 +44,7 @@ class CustomExceptionHandlerTest {
         ResponseEntity<QueryResponse> result = target.handleConversionFailedException(new ConversionFailedException(null, null, null, new IllegalArgumentException("conversionFailedException")));
 
         assertThat(result, is(notNullValue()));
-        assertThat(result.getStatusCodeValue(), is(400));
+        assertThat(result.getStatusCode().value(), is(400));
     }
 
     @Test
@@ -52,7 +52,7 @@ class CustomExceptionHandlerTest {
         ResponseEntity<QueryResponse> result = target.handleIllegalArgumentExceptionException(new IllegalArgumentException("illegalArgumentException"));
 
         assertThat(result, is(notNullValue()));
-        assertThat(result.getStatusCodeValue(), is(400));
+        assertThat(result.getStatusCode().value(), is(400));
     }
 
     @Test
@@ -60,6 +60,6 @@ class CustomExceptionHandlerTest {
         ResponseEntity<QueryResponse> result = target.handleException(new IOException("illegalArgumentException"));
 
         assertThat(result, is(notNullValue()));
-        assertThat(result.getStatusCodeValue(), is(500));
+        assertThat(result.getStatusCode().value(), is(500));
     }
 }

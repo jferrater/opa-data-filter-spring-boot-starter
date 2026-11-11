@@ -1,27 +1,29 @@
 package petclinic.authz
 
-default allow = false
+import rego.v1
 
-allow {
-  input.method = "GET"
-  input.path = ["pets", name]
-  allowed[pet]
-  pet.name = name
+default allow := false
+
+allow if {
+  input.method == "GET"
+  input.path == ["pets", name]
+  some pet in allowed
+  pet.name == name
 }
 
-allow {
-  input.method = "GET"
-  input.path = ["pets"]
-  allowed[pet]
+allow if {
+  input.method == "GET"
+  input.path == ["pets"]
+  some pet in allowed
 }
 
-allowed[pet] {
-  pet = data.pets[_]
-  pet.owner = input.subject.user
+allowed contains pet if {
+  pet := data.pets[_]
+  pet.owner == input.subject.user
 }
 
-allowed[pet] {
-  pet = data.pets[_]
-  pet.veterinarian = input.subject.user
-  pet.clinic = input.subject.location
+allowed contains pet if {
+  pet := data.pets[_]
+  pet.veterinarian == input.subject.user
+  pet.clinic == input.subject.location
 }

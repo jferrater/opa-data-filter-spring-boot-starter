@@ -4,7 +4,6 @@ plugins {
 	id 'java'
 	id 'jacoco'
 	id "org.sonarqube" version "4.4.1.3373"
-	id "io.freefair.lombok" version "8.11"
 }
 
 group = 'com.github.jferrater'
@@ -18,12 +17,6 @@ configurations {
 	}
 }
 
-ext {
-	gradleLombokVersion = '1.18.36'
-}
-
-
-
 repositories {
 	mavenLocal()
 	mavenCentral()
@@ -31,6 +24,8 @@ repositories {
 
 dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-web'
+	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	implementation group: 'com.fasterxml.jackson.core', name: 'jackson-databind', version: '2.18.2'
 	implementation 'org.springframework.boot:spring-boot-starter-data-mongodb'
 	implementation 'com.github.jferrater:opa-datafilter-mongo-spring-boot-starter:0.5.1'
 	implementation 'org.modelmapper:modelmapper:2.3.7'
@@ -40,6 +35,7 @@ dependencies {
 	testImplementation('org.springframework.boot:spring-boot-starter-test') {
 		exclude group: 'org.junit.vintage', module: 'junit-vintage-engine'
 	}
+	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
 	testImplementation group: 'org.hamcrest', name: 'hamcrest-all', version: '1.3'
 }
 

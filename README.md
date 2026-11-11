@@ -26,7 +26,7 @@ the new policy, the OPA compile API response, into SQL or MongoDB queries. A fil
 ![Spring Boot App with OPA Data Filter](https://github.com/jferrater/opa-data-filter-spring-boot-starter/blob/master/diagram.png)
 
 ### Open Policy Agent Supported Version
- - Tested in OPA v0.25.0 and below
+ - Tested in OPA v1.22.3 and below (supports OPA v0.20 through v1.22.x)
 
 ### Supported Spring Data `findAll` methods
 The libraries override Spring Data methods:

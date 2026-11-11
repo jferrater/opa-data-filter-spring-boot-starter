@@ -30,6 +30,9 @@ public class AstToMongoDBQuery {
     }
 
     public Query createQuery() {
+        if (opaCompilerResponse == null || opaCompilerResponse.getResult() == null || opaCompilerResponse.getResult().getQueries() == null) {
+            throw new PartialEvauationException("The Open Policy Agent partial evaluation has returned an empty result");
+        }
         List<List<Predicate>> predicates = opaCompilerResponse.getResult().getQueries();
         List<Criteria> criteriaList = predicates.stream()
                 .map(this::chainCriteriaByAndOperator)

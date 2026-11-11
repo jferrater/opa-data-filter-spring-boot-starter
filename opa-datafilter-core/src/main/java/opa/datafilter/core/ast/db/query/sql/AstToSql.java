@@ -3,6 +3,7 @@ package opa.datafilter.core.ast.db.query.sql;
 import opa.datafilter.core.ast.db.query.PredicateConverter;
 import opa.datafilter.core.ast.db.query.elements.LogicalOperation;
 import opa.datafilter.core.ast.db.query.elements.SqlPredicate;
+import opa.datafilter.core.ast.db.query.exception.PartialEvauationException;
 import opa.datafilter.core.ast.db.query.model.request.PartialRequest;
 import opa.datafilter.core.ast.db.query.model.response.OpaCompilerResponse;
 import opa.datafilter.core.ast.db.query.model.response.Predicate;
@@ -46,7 +47,13 @@ public class AstToSql {
     }
 
     private String whereClauseConstraints() {
+        if (opaCompilerResponse == null || opaCompilerResponse.getResult() == null || opaCompilerResponse.getResult().getQueries() == null) {
+            throw new PartialEvauationException("The Open Policy Agent partial evaluation has returned an empty result");
+        }
         List<List<Predicate>> queries = opaCompilerResponse.getResult().getQueries();
+        if (queries.isEmpty()) {
+            throw new PartialEvauationException("The Open Policy Agent partial evaluation has returned an empty result");
+        }
         List<String> predicatesInString = queries.stream().map(this::andOperationConstraints).collect(toList());
         String concatByOrOperation = SqlUtil.concat(predicatesInString, " " + LogicalOperation.OR.name() + " ");
         return concatByOrOperation == null ? "" : concatByOrOperation;

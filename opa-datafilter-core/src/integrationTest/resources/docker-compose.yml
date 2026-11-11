@@ -26,9 +26,13 @@ services:
       - "5432:5432"
 
   opa-server:
-    build:
-      context: ./
-      dockerfile: Dockerfile_OPA
+    image: openpolicyagent/opa:1.22.3
+    command:
+      - "run"
+      - "--server"
+      - "/policies/petclinic.rego"
+    volumes:
+      - "./petclinic.rego:/policies/petclinic.rego:ro"
     depends_on:
       - maria-database
     ports:

@@ -7,6 +7,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.support.JpaEntityInformation;
 import org.springframework.data.jpa.repository.support.JpaEntityInformationSupport;
 import org.springframework.data.jpa.repository.support.SimpleJpaRepository;
@@ -69,6 +70,6 @@ public class OpaDataFilterRepositoryImpl<T, ID> extends SimpleJpaRepository<T, I
         }
         Sort sort = pageable.isPaged() ? pageable.getSort() : Sort.unsorted();
         TypedQuery<T> query = queryService.getTypedQuery(this.getDomainClass(), sort, entityManager);
-        return readPage(query, this.getDomainClass(), pageable, null);
+        return readPage(query, this.getDomainClass(), pageable, Specification.unrestricted());
     }
 }

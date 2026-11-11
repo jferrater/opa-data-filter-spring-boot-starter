@@ -4,8 +4,8 @@ import com.github.jferrater.opadatafiltermongospringbootstarter.query.MongoQuery
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.mongodb.core.MongoOperations;
 import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.mongodb.repository.support.MongoRepositoryFactory;
 import org.springframework.data.mongodb.repository.support.MongoRepositoryFactoryBean;
-import org.springframework.data.repository.core.support.RepositoryFactorySupport;
 
 import java.io.Serializable;
 
@@ -32,7 +32,7 @@ public class OpaMongoRepositoryFactoryBean<R extends MongoRepository<T, ID>, T, 
     }
 
     @Override
-    protected RepositoryFactorySupport getFactoryInstance(MongoOperations operations) {
+    protected MongoRepositoryFactory getFactoryInstance(MongoOperations operations) {
         return new OpaMongoRepositoryFactory<>(operations, mongoQueryService);
     }
 }

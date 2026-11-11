@@ -79,7 +79,7 @@ class TypedQueryBuilderTest {
     @Test
     void shouldCreatePredicateEqualOperatorBooleanType() {
         Root<PetEntity> root = getPetEntityRoot();
-        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.owner", "=", true);
+        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.active", "=", true);
 
         Predicate result = target.createPredicate(sqlPredicate1, root);
         assertThat(result, is(notNullValue()));
@@ -88,7 +88,7 @@ class TypedQueryBuilderTest {
     @Test
     void shouldCreatePredicateEqualOperatorIntegerType() {
         Root<PetEntity> root = getPetEntityRoot();
-        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.owner", "=", 5);
+        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.id", "=", 5);
 
         Predicate result = target.createPredicate(sqlPredicate1, root);
         assertThat(result, is(notNullValue()));
@@ -97,7 +97,7 @@ class TypedQueryBuilderTest {
     @Test
     void shouldCreatePredicateEqualOperatorLongType() {
         Root<PetEntity> root = getPetEntityRoot();
-        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.owner", "=", 5L);
+        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.id", "=", 5L);
 
         Predicate result = target.createPredicate(sqlPredicate1, root);
         assertThat(result, is(notNullValue()));
@@ -106,7 +106,7 @@ class TypedQueryBuilderTest {
     @Test
     void shouldCreatePredicateEqualOperatorDoubleType() {
         Root<PetEntity> root = getPetEntityRoot();
-        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.owner", "=", 3.145);
+        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.price", "=", 3.145);
 
         Predicate result = target.createPredicate(sqlPredicate1, root);
         assertThat(result, is(notNullValue()));
@@ -115,7 +115,7 @@ class TypedQueryBuilderTest {
     @Test
     void shouldCreatePredicateLTOperatorWithIntegerType() {
         Root<PetEntity> root = getPetEntityRoot();
-        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.owner", "<", 6);
+        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.id", "<", 6);
 
         Predicate result = target.createPredicate(sqlPredicate1, root);
         assertThat(result, is(notNullValue()));
@@ -124,7 +124,7 @@ class TypedQueryBuilderTest {
     @Test
     void shouldCreatePredicateLTOperatorWithLongType() {
         Root<PetEntity> root = getPetEntityRoot();
-        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.owner", "<", 6L);
+        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.id", "<", 6L);
 
         Predicate result = target.createPredicate(sqlPredicate1, root);
         assertThat(result, is(notNullValue()));
@@ -133,7 +133,7 @@ class TypedQueryBuilderTest {
     @Test
     void shouldCreatePredicateLTOperatorWithDoubleType() {
         Root<PetEntity> root = getPetEntityRoot();
-        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.owner", "<", 4.12);
+        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.price", "<", 4.12);
 
         Predicate result = target.createPredicate(sqlPredicate1, root);
         assertThat(result, is(notNullValue()));
@@ -142,7 +142,7 @@ class TypedQueryBuilderTest {
     @Test
     void shouldCreatePredicateLTEOperatorWithIntegerType() {
         Root<PetEntity> root = getPetEntityRoot();
-        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.owner", "<=", 6);
+        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.id", "<=", 6);
 
         Predicate result = target.createPredicate(sqlPredicate1, root);
         assertThat(result, is(notNullValue()));
@@ -151,7 +151,7 @@ class TypedQueryBuilderTest {
     @Test
     void shouldCreatePredicateLTEOperatorWithLongType() {
         Root<PetEntity> root = getPetEntityRoot();
-        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.owner", "<=", 2L);
+        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.id", "<=", 2L);
 
         Predicate result = target.createPredicate(sqlPredicate1, root);
         assertThat(result, is(notNullValue()));
@@ -160,7 +160,7 @@ class TypedQueryBuilderTest {
     @Test
     void shouldCreatePredicateLTEOperatorWithDoubleType() {
         Root<PetEntity> root = getPetEntityRoot();
-        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.owner", "<=", 3.1354695);
+        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.price", "<=", 3.1354695);
 
         Predicate result = target.createPredicate(sqlPredicate1, root);
         assertThat(result, is(notNullValue()));
@@ -169,7 +169,7 @@ class TypedQueryBuilderTest {
     @Test
     void shouldCreatePredicateGTOperatorWithIntegerType() {
         Root<PetEntity> root = getPetEntityRoot();
-        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.owner", ">", 405);
+        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.id", ">", 405);
 
         Predicate result = target.createPredicate(sqlPredicate1, root);
         assertThat(result, is(notNullValue()));
@@ -178,7 +178,7 @@ class TypedQueryBuilderTest {
     @Test
     void shouldCreatePredicateGTOperatorWithLongType() {
         Root<PetEntity> root = getPetEntityRoot();
-        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.owner", ">", 405L);
+        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.id", ">", 405L);
 
         Predicate result = target.createPredicate(sqlPredicate1, root);
         assertThat(result, is(notNullValue()));
@@ -187,7 +187,7 @@ class TypedQueryBuilderTest {
     @Test
     void shouldCreatePredicateGTOperatorWithDoubleType() {
         Root<PetEntity> root = getPetEntityRoot();
-        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.owner", ">", 4.34);
+        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.price", ">", 4.34);
 
         Predicate result = target.createPredicate(sqlPredicate1, root);
         assertThat(result, is(notNullValue()));
@@ -196,7 +196,7 @@ class TypedQueryBuilderTest {
     @Test
     void shouldCreatePredicateGTEOperatorIntegerType() {
         Root<PetEntity> root = getPetEntityRoot();
-        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.owner", ">=", 3);
+        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.id", ">=", 3);
 
         Predicate result = target.createPredicate(sqlPredicate1, root);
         assertThat(result, is(notNullValue()));
@@ -205,7 +205,7 @@ class TypedQueryBuilderTest {
     @Test
     void shouldCreatePredicateGTEOperatorWithLongType() {
         Root<PetEntity> root = getPetEntityRoot();
-        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.owner", ">=", 3L);
+        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.id", ">=", 3L);
 
         Predicate result = target.createPredicate(sqlPredicate1, root);
         assertThat(result, is(notNullValue()));
@@ -214,7 +214,7 @@ class TypedQueryBuilderTest {
     @Test
     void shouldCreatePredicateGTEOperatorWithDoubleType() {
         Root<PetEntity> root = getPetEntityRoot();
-        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.owner", ">=", 21.4535);
+        SqlPredicate sqlPredicate1 = new SqlPredicate("pets.price", ">=", 21.4535);
 
         Predicate result = target.createPredicate(sqlPredicate1, root);
         assertThat(result, is(notNullValue()));

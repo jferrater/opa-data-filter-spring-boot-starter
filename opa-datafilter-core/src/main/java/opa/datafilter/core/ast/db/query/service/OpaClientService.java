@@ -101,8 +101,8 @@ public class OpaClientService {
     }
 
     private void checkResponse(ResponseEntity<OpaCompilerResponse> responseResponseEntity) {
-        if(200 != responseResponseEntity.getStatusCodeValue()) {
-            int statusCode = responseResponseEntity.getStatusCodeValue();
+        if(200 != responseResponseEntity.getStatusCode().value()) {
+            int statusCode = responseResponseEntity.getStatusCode().value();
             String message = String.format("Open Policy Agent server returns an error: %d", statusCode);
             throw new OpaClientException(message);
         }

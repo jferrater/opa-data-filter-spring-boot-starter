@@ -3,7 +3,7 @@ package opa.datafilter.core.ast.db.query.config;
 import opa.datafilter.core.ast.db.query.service.DefaultPartialRequest;
 import opa.datafilter.core.ast.db.query.service.OpaClientService;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
@@ -39,8 +39,8 @@ public class OpaDataCoreConfig {
     @Qualifier("opaClient")
     public RestTemplate opaClient(RestTemplateBuilder opaRestTemplateBuilder) {
         return opaRestTemplateBuilder
-                .setConnectTimeout(Duration.ofSeconds(5_000))
-                .setReadTimeout(Duration.ofSeconds(5_000))
+                .connectTimeout(Duration.ofSeconds(5_000))
+                .readTimeout(Duration.ofSeconds(5_000))
                 .build();
     }
 

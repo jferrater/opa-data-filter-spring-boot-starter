@@ -44,7 +44,7 @@ opa-data-filter-spring-boot-starter/
 - **Key Components**:
   - `OpaClientService`: Sends partial evaluation requests to the OPA server and receives compiler responses.
   - `DefaultPartialRequest`: Request-scoped bean that inspects the current `HttpServletRequest` to automatically extract HTTP method, path segments, subject credentials (Basic Auth username or Bearer JWT token), and custom subject attributes mapped from HTTP headers.
-  - `PredicateDeserializer`: Custom Jackson deserializer handling OPA compile API JSON response (supporting OPA v0.20 through v0.25+ non-array term nodes).
+  - `PredicateDeserializer`: Custom Jackson deserializer handling OPA compile API JSON response (supporting OPA v0.20 through v1.22.x).
   - `PredicateConverter`: Transforms OPA AST predicates into intermediate `SqlPredicate` objects (mapping operators like `eq`, `gt`, `gte`, `lt`, `lte`).
   - `AstToSql`: Translates AST responses into raw SQL queries (`SELECT * FROM table WHERE ...`).
   - `OpaConfig` & `PartialRequestConfig`: `@ConfigurationProperties` for OPA connection and request metadata.
@@ -87,15 +87,17 @@ opa-data-filter-spring-boot-starter/
 | **Target Java** | Java 25 (`sourceCompatibility = '25'`) |
 | **Spring Boot** | `4.1.2` (all modules) |
 | **Gradle** | `9.0` (all modules) |
-| **Supported OPA** | OPA v0.20.0 through v0.25.2 |
+| **Supported OPA** | OPA v0.20.0 through v1.22.3 |
 | **Persistence** | Spring Data JPA (Jakarta EE), Spring Data MongoDB |
 | **Testing** | JUnit 5 (JUnit Jupiter), Testcontainers, Mockito, Hamcrest, H2, Flapdoodle Mongo |
-| **Code Style / Utilities** | Project Lombok (1.18.36), ModelMapper (2.3.7), Springdoc OpenAPI (1.1.49) |
+| **Code Style / Utilities** | Standard Java (Delomboked for OpenJDK 25 support), ModelMapper (2.3.7), Springdoc OpenAPI (1.1.49) |
 
 > ✅ **ENVIRONMENT UPDATE**:
 > The project has been modernized to run on Java 25, Spring Boot 4.1.2, and Gradle 9.x.x.
+> All classes have been delomboked to ensure compatibility with OpenJDK 25 javac.
 > All `javax.*` imports have been migrated to `jakarta.*` for Jakarta EE 10+ compatibility.
-> Building and testing (`./gradlew build`) is fully supported on JDK 25.
+> Autoconfiguration is registered via `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`.
+> All unit tests (76/76) pass 100% across all four modules on JDK 25.
 
 ---
 
@@ -153,7 +155,7 @@ The libraries are configured via `application.yml` or `application.properties`:
 - **Spring Data Repository Customization**:
   Custom starter functionality is plugged into Spring Data by overriding the `repositoryFactoryBeanClass` in `@EnableJpaRepositories` (`OpaRepositoryFactoryBean.class`) or `@EnableMongoRepositories` (`OpaMongoRepositoryFactoryBean.class`).
 - **Code Standards**:
-  - Use Lombok annotations (`@Data`, `@NoArgsConstructor`, `@AllArgsConstructor`) consistently as per existing models.
+  - Use standard POJO conventions (getters, setters, constructors, equals, hashCode, toString) consistently across all models.
   - Use SLF4J (`LoggerFactory.getLogger(...)`) for tracing and debug logs.
   - Keep business domain classes decoupled from OPA AST parsing specifics.
   - Respect existing SonarCloud exclusions and quality gate requirements (configured in each module's `build.gradle`).

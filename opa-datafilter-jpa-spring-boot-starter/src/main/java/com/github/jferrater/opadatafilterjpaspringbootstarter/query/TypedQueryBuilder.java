@@ -16,6 +16,7 @@ import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import java.util.List;
+import java.util.Objects;
 
 import static java.util.stream.Collectors.toList;
 import static org.springframework.data.jpa.repository.query.QueryUtils.toOrders;
@@ -62,10 +63,20 @@ public class TypedQueryBuilder<T> {
     }
 
     <S extends T>Predicate orPredicates(Root<S> root) {
+        if (opaCompilerResponse == null || opaCompilerResponse.getResult() == null || opaCompilerResponse.getResult().getQueries() == null) {
+            return null;
+        }
         List<List<opa.datafilter.core.ast.db.query.model.response.Predicate>> opaPredicates = opaCompilerResponse.getResult().getQueries();
+        if (opaPredicates.isEmpty()) {
+            return null;
+        }
         Predicate[] predicates = opaPredicates.stream()
                 .map(opaPredicateObjList -> andPredicates(opaPredicateObjList, root))
+                .filter(Objects::nonNull)
                 .collect(toList()).toArray(Predicate[]::new);
+        if (predicates.length == 0) {
+            return null;
+        }
         CriteriaBuilder criteriaBuilder = entityManager.getCriteriaBuilder();
         return criteriaBuilder.or(predicates);
     }

@@ -14,12 +14,14 @@ import org.springframework.data.jpa.repository.support.CrudMethodMetadata;
 import org.springframework.data.jpa.repository.support.JpaEntityInformation;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.TypedQuery;
 import java.util.List;
 
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.notNullValue;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -29,6 +31,8 @@ class OpaDataFilterRepositoryImplTest {
     QueryService queryService;
     @Mock
     EntityManager entityManager;
+    @Mock
+    EntityManagerFactory entityManagerFactory;
     @Mock
     TypedQuery<PetEntity> query;
     @Mock
@@ -40,8 +44,9 @@ class OpaDataFilterRepositoryImplTest {
 
     @BeforeEach
     void setUp() {
-        when(entityManager.getDelegate()).thenReturn(entityManager);
-        when(information.getJavaType()).thenReturn(PetEntity.class);
+        lenient().when(entityManager.getDelegate()).thenReturn(entityManager);
+        lenient().when(entityManager.getEntityManagerFactory()).thenReturn(entityManagerFactory);
+        lenient().when(information.getJavaType()).thenReturn(PetEntity.class);
 
         target = new OpaDataFilterRepositoryImpl<>(information, entityManager, queryService);
         target.setRepositoryMethodMetadata(metadata);
