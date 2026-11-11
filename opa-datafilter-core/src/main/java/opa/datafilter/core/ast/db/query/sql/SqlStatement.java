@@ -22,12 +22,10 @@ public class SqlStatement {
         String selectStatement = selectQuery();
         String fromClause = fromClause();
         String predicates = whereClause();
-        return selectStatement +
-                " " +
-                fromClause +
-                " " +
-                predicates +
-                ";";
+        if (predicates == null || predicates.isBlank()) {
+            return selectStatement + " " + fromClause + ";";
+        }
+        return selectStatement + " " + fromClause + " " + predicates + ";";
     }
 
     private String selectQuery() {
@@ -46,7 +44,7 @@ public class SqlStatement {
     }
 
     private String whereClause() {
-        return predicatesInString.isBlank() ? "" : String.format(QueryType.WHERE, predicatesInString);
+        return (predicatesInString == null || predicatesInString.isBlank()) ? "" : String.format(QueryType.WHERE, predicatesInString);
     }
 
     public static class Builder {
@@ -65,22 +63,27 @@ public class SqlStatement {
             return this;
         }
 
-        public SqlStatement build() {
-            SqlStatement sqlStatement = new SqlStatement();
-            sqlStatement.columns = columns;
-            sqlStatement.tables = tables;
-            sqlStatement.predicatesInString = predicatesInString;
-            return sqlStatement;
-        }
-
         public Builder from(List<String> tables) {
             this.tables = new ArrayList<>(tables);
+            return this;
+        }
+
+        public Builder from(String table) {
+            this.tables.add(table);
             return this;
         }
 
         public Builder where(String predicatesInString) {
             this.predicatesInString = predicatesInString;
             return this;
+        }
+
+        public SqlStatement build() {
+            SqlStatement sqlStatement = new SqlStatement();
+            sqlStatement.columns = columns;
+            sqlStatement.tables = tables;
+            sqlStatement.predicatesInString = predicatesInString;
+            return sqlStatement;
         }
     }
 }

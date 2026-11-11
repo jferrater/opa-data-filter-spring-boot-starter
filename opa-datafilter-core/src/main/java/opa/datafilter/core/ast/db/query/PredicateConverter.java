@@ -14,60 +14,144 @@ import java.util.Map;
 import static opa.datafilter.core.ast.db.query.model.OpaConstants.*;
 
 /**
- * @author joffryferrater
+ * Converts Open Policy Agent Abstract Syntax Tree predicate into a {@link SqlPredicate}.
+ * Handles inverted operands, negated expressions, multi-segment nested references, and OPA comparison operators.
  *
- * Converts Open Policy Agent Abstract Syntax Tree predicate into SQL predicate.
+ * @author joffryferrater
  */
 public class PredicateConverter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(PredicateConverter.class);
 
-    private Predicate predicate;
+    private final Predicate predicate;
 
     public PredicateConverter(Predicate predicate) {
         this.predicate = predicate;
     }
 
     public SqlPredicate astToSqlPredicate() {
-        SqlPredicate sqlPredicate = new SqlPredicate();
-        List<Term> terms = predicate.getTerms();
-        if(terms.isEmpty()) {
+        if (predicate == null) {
             return null;
         }
-        Term operator = terms.get(0);
-        String operatorString = getOperator(operator);
-        sqlPredicate.setOperator(operatorString);
+        List<Term> terms = predicate.getTerms();
+        if (terms == null || terms.isEmpty()) {
+            return null;
+        }
+        Term operatorTerm = terms.get(0);
+        String operatorString = getOperator(operatorTerm);
+        if (operatorString == null) {
+            LOGGER.warn("Unable to resolve operator for term: {}", operatorTerm);
+            return null;
+        }
+
+        if (terms.size() < 3) {
+            LOGGER.warn("Predicate terms list does not contain at least 3 terms (operator + 2 operands): {}", terms);
+            return null;
+        }
+
+        SqlPredicate sqlPredicate = new SqlPredicate();
         Object termValue1 = terms.get(1).getValue();
         Object termValue2 = terms.get(2).getValue();
-        if(termValue1 instanceof List) {
+
+        boolean isTerm1Ref = isReference(terms.get(1));
+        boolean isTerm2Ref = isReference(terms.get(2));
+
+        if (isTerm1Ref) {
             String left = getLeftExpressionFromArray(termValue1);
             sqlPredicate.setLeftExpression(left);
             sqlPredicate.setRightExpression(extractRightExpression(termValue2));
-        } else if(termValue2 instanceof List){
+            sqlPredicate.setOperator(predicate.isNegated() ? negateOperator(operatorString) : operatorString);
+        } else if (isTerm2Ref) {
+            // Operands are inverted in the policy (e.g., "10 < pets.age" -> "pets.age > 10")
             String left = getLeftExpressionFromArray(termValue2);
             sqlPredicate.setLeftExpression(left);
             sqlPredicate.setRightExpression(extractRightExpression(termValue1));
+            String inverted = invertOperator(operatorString);
+            sqlPredicate.setOperator(predicate.isNegated() ? negateOperator(inverted) : inverted);
         } else {
-            LOGGER.warn("Unable to identify the left and right expressions of the predicate");
+            LOGGER.warn("Unable to identify left (reference) expression in terms: {}", terms);
+            return null;
         }
-        String toString = sqlPredicate.toString();
-        LOGGER.info("SQL predicate: {}", toString);
+
+        LOGGER.info("Converted SQL predicate: {}", sqlPredicate);
         return sqlPredicate;
     }
 
+    private boolean isReference(Term term) {
+        if (term == null) {
+            return false;
+        }
+        if (REF.equalsIgnoreCase(term.getType())) {
+            return true;
+        }
+        return term.getValue() instanceof List;
+    }
+
+    /**
+     * Resolves reference paths like "data.pets[$02].owner" or "data.pets[$02].address.city"
+     * into database table and column dot-notated path (e.g. "pets.owner" or "pets.address.city").
+     */
     String getLeftExpressionFromArray(Object termValue) {
+        if (!(termValue instanceof List)) {
+            return String.valueOf(termValue);
+        }
         List<?> valueList = (List<?>) termValue;
-        Object firstObj = valueList.get(1);
-        Object secondObj = valueList.get(3);
-        return extractValueString(firstObj) + "." + extractValueString(secondObj);
+        if (valueList.isEmpty()) {
+            return "";
+        }
+
+        List<String> pathSegments = new ArrayList<>();
+        for (int i = 0; i < valueList.size(); i++) {
+            Object obj = valueList.get(i);
+            String seg = extractValueString(obj);
+            if (seg == null || seg.isBlank()) {
+                continue;
+            }
+            // Skip the leading "data" root identifier
+            if (i == 0 && DATA.equalsIgnoreCase(seg)) {
+                continue;
+            }
+            // Skip compiler-generated iteration variables (e.g. "$0", "$02", "i1")
+            if (isCompilerVariable(obj, seg)) {
+                continue;
+            }
+            pathSegments.add(seg);
+        }
+
+        if (pathSegments.isEmpty()) {
+            return "";
+        }
+        return String.join(".", pathSegments);
+    }
+
+    private boolean isCompilerVariable(Object obj, String val) {
+        if (val.startsWith("$")) {
+            return true;
+        }
+        if (obj instanceof Value) {
+            String type = ((Value) obj).getType();
+            if (VAR.equalsIgnoreCase(type) && val.matches("^[a-zA-Z][0-9]+$")) {
+                // e.g. "i1", "v0"
+                return true;
+            }
+        } else if (obj instanceof Map) {
+            Object type = ((Map<?, ?>) obj).get(TYPE);
+            if (VAR.equalsIgnoreCase(String.valueOf(type)) && val.matches("^[a-zA-Z][0-9]+$")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     String getOperator(Term term) {
+        if (term == null) {
+            return null;
+        }
         Object termValue = term.getValue();
         Object valueObject;
         if (termValue instanceof List) {
             List<?> valueList = (List<?>) termValue;
-            valueObject = valueList.get(0);
+            valueObject = valueList.isEmpty() ? null : valueList.get(0);
         } else {
             valueObject = termValue;
         }
@@ -75,53 +159,102 @@ public class PredicateConverter {
         return getOperatorFromValue(value);
     }
 
+    String getOperatorFromValue(String value) {
+        if (value == null) {
+            return null;
+        }
+        switch (value.toLowerCase()) {
+            case EQ:
+            case EQUAL:
+            case "==":
+            case "=":
+                return "=";
+            case NEQ:
+            case "!=":
+            case "<>":
+                return "<>";
+            case GT:
+            case ">":
+                return ">";
+            case GTE:
+            case ">=":
+                return ">=";
+            case LT:
+            case "<":
+                return "<";
+            case LTE:
+            case "<=":
+                return "<=";
+            default:
+                LOGGER.warn("Operator '{}' is not supported", value);
+                return null;
+        }
+    }
+
+    private String invertOperator(String operator) {
+        switch (operator) {
+            case "<":
+                return ">";
+            case "<=":
+                return ">=";
+            case ">":
+                return "<";
+            case ">=":
+                return "<=";
+            case "=":
+            case "<>":
+            default:
+                return operator;
+        }
+    }
+
+    private String negateOperator(String operator) {
+        switch (operator) {
+            case "=":
+                return "<>";
+            case "<>":
+                return "=";
+            case ">":
+                return "<=";
+            case ">=":
+                return "<";
+            case "<":
+                return ">=";
+            case "<=":
+                return ">";
+            default:
+                return operator;
+        }
+    }
+
     private String extractValueString(Object obj) {
+        if (obj == null) {
+            return null;
+        }
         if (obj instanceof Value) {
             return String.valueOf(((Value) obj).getValues());
         } else if (obj instanceof Map) {
             Map<?, ?> map = (Map<?, ?>) obj;
-            Object val = map.get("value");
+            Object val = map.get(VALUE);
             if (val == null) {
                 val = map.get("values");
             }
-            return String.valueOf(val);
+            return val != null ? String.valueOf(val) : null;
         }
         return String.valueOf(obj);
     }
 
     private Object extractRightExpression(Object obj) {
+        if (obj == null) {
+            return null;
+        }
         if (obj instanceof Value) {
             return ((Value) obj).getValues();
         } else if (obj instanceof Map) {
             Map<?, ?> map = (Map<?, ?>) obj;
-            Object val = map.get("value");
+            Object val = map.get(VALUE);
             return val != null ? val : map.get("values");
         }
         return obj;
     }
-
-    String getOperatorFromValue(String value) {
-        String operator = null;
-        switch (value) {
-            case EQ:
-                operator = "=";
-                break;
-            case GT:
-                operator = ">";
-                break;
-            case GTE:
-                operator = ">=";
-                break;
-            case LT:
-                operator = "<";
-                break;
-            case LTE:
-                operator = "<=";
-                break;
-            default:
-                LOGGER.warn("Operator '{}' is not yet supported", value);
-        }
-        return operator;
-    }
 }
-

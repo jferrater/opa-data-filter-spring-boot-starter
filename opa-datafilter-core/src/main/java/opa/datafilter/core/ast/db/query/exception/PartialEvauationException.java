@@ -1,15 +1,17 @@
 package opa.datafilter.core.ast.db.query.exception;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.ResponseStatus;
-
 /**
  * @author joffryferrater
+ * @deprecated Use {@link PartialEvaluationException} instead. Preserved for backwards compatibility.
  */
-@ResponseStatus(code = HttpStatus.FORBIDDEN, reason = "OPA partial evaluation returns empty result")
+@Deprecated
 public class PartialEvauationException extends RuntimeException {
 
     public PartialEvauationException(String message) {
         super(message);
+    }
+
+    public PartialEvauationException(String message, Throwable cause) {
+        super(message, cause);
     }
 }

@@ -16,6 +16,7 @@ import java.util.Objects;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonPropertyOrder({
         "index",
+        "negated",
         "terms"
 })
 @JsonDeserialize(using = PredicateDeserializer.class)
@@ -23,6 +24,8 @@ public class Predicate {
 
     @JsonProperty("index")
     private int index;
+    @JsonProperty("negated")
+    private boolean negated = false;
     @JsonProperty("terms")
     private List<Term> terms = new ArrayList<>();
 
@@ -30,7 +33,12 @@ public class Predicate {
     }
 
     public Predicate(int index, List<Term> terms) {
+        this(index, false, terms);
+    }
+
+    public Predicate(int index, boolean negated, List<Term> terms) {
         this.index = index;
+        this.negated = negated;
         this.terms = terms != null ? terms : new ArrayList<>();
     }
 
@@ -40,6 +48,14 @@ public class Predicate {
 
     public void setIndex(int index) {
         this.index = index;
+    }
+
+    public boolean isNegated() {
+        return negated;
+    }
+
+    public void setNegated(boolean negated) {
+        this.negated = negated;
     }
 
     public List<Term> getTerms() {
@@ -55,18 +71,21 @@ public class Predicate {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         Predicate predicate = (Predicate) o;
-        return index == predicate.index && Objects.equals(terms, predicate.terms);
+        return index == predicate.index &&
+                negated == predicate.negated &&
+                Objects.equals(terms, predicate.terms);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(index, terms);
+        return Objects.hash(index, negated, terms);
     }
 
     @Override
     public String toString() {
         return "Predicate{" +
                 "index=" + index +
+                ", negated=" + negated +
                 ", terms=" + terms +
                 '}';
     }

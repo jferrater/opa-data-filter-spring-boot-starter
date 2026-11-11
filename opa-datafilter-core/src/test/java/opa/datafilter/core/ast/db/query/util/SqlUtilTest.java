@@ -23,7 +23,7 @@ class SqlUtilTest {
     }
 
     @Test
-    void shouldReturnNullIfListIsEmpty(){
+    void shouldReturnNullIfListIsEmpty() {
         String result = SqlUtil.concat(Collections.emptyList(), ", ");
         assertThat(result, is(nullValue()));
     }
@@ -40,14 +40,52 @@ class SqlUtilTest {
     }
 
     @Test
-    void shouldReturnNullIfListIsEmptyAndOPeration(){
+    void shouldFormatNumbersWithoutQuotes() {
+        SqlPredicate sqlPredicate = new SqlPredicate("pets.age", ">", 5);
+        String result = SqlUtil.concatByAndOperation(List.of(sqlPredicate));
+        assertThat(result, is("(pets.age > 5)"));
+    }
+
+    @Test
+    void shouldFormatBooleansWithoutQuotes() {
+        SqlPredicate sqlPredicate = new SqlPredicate("pets.active", "=", true);
+        String result = SqlUtil.concatByAndOperation(List.of(sqlPredicate));
+        assertThat(result, is("(pets.active = true)"));
+    }
+
+    @Test
+    void shouldFormatNullAsIsNull() {
+        SqlPredicate sqlPredicate = new SqlPredicate("pets.owner", "=", null);
+        String result = SqlUtil.concatByAndOperation(List.of(sqlPredicate));
+        assertThat(result, is("(pets.owner IS NULL)"));
+    }
+
+    @Test
+    void shouldFormatNullAsIsNotNull() {
+        SqlPredicate sqlPredicate = new SqlPredicate("pets.owner", "<>", null);
+        String result = SqlUtil.concatByAndOperation(List.of(sqlPredicate));
+        assertThat(result, is("(pets.owner IS NOT NULL)"));
+    }
+
+    @Test
+    void shouldEscapeSingleQuotesInStrings() {
+        SqlPredicate sqlPredicate = new SqlPredicate("pets.owner", "=", "O'Connor");
+        String result = SqlUtil.concatByAndOperation(List.of(sqlPredicate));
+        assertThat(result, is("(pets.owner = 'O''Connor')"));
+    }
+
+    @Test
+    void shouldReturnNullIfListIsEmptyAndOperation() {
         String result = SqlUtil.concatByAndOperation(Collections.emptyList());
         assertThat(result, is(nullValue()));
     }
 
     @Test
     void shouldGetTheTableName() {
-        String opaUnknownPropertyValue = "data.pets";
-        assertThat(SqlUtil.getTableName(opaUnknownPropertyValue), is("pets"));
+        assertThat(SqlUtil.getTableName("data.pets"), is("pets"));
+        assertThat(SqlUtil.getTableName("pets"), is("pets"));
+        assertThat(SqlUtil.getTableName("data.pets.audit"), is("pets"));
+        assertThat(SqlUtil.getTableName(""), is("*"));
+        assertThat(SqlUtil.getTableName(null), is("*"));
     }
 }
