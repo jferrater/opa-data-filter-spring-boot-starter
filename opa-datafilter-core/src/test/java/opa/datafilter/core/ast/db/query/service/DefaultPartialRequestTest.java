@@ -4,7 +4,7 @@ import opa.datafilter.core.ast.db.query.config.PartialRequestConfig;
 import opa.datafilter.core.ast.db.query.model.request.PartialRequest;
 import org.junit.jupiter.api.Test;
 
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;

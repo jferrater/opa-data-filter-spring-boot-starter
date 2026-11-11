@@ -1,15 +1,15 @@
 plugins {
-	id 'org.springframework.boot' version '2.2.7.RELEASE'
-	id 'io.spring.dependency-management' version '1.0.9.RELEASE'
+	id 'org.springframework.boot' version '4.1.2'
+	id 'io.spring.dependency-management' version '1.1.6'
 	id 'java'
 	id 'jacoco'
-	id "org.sonarqube" version "2.7"
-	id "io.franzbecker.gradle-lombok" version "1.14"
+	id "org.sonarqube" version "4.4.1.3373"
+	id "io.freefair.lombok" version "8.11"
 }
 
 group = 'com.github.jferrater'
 version = ARTIFACT_VERSION
-sourceCompatibility = '11'
+java { sourceCompatibility = '25' }
 
 configurations {
 	developmentOnly
@@ -19,13 +19,10 @@ configurations {
 }
 
 ext {
-	gradleLombokVersion = '1.18.4'
+	gradleLombokVersion = '1.18.36'
 }
 
-lombok {
-	version = "${gradleLombokVersion}"
-	sha256 = ""
-}
+
 
 repositories {
 	mavenLocal()
@@ -67,10 +64,10 @@ sonarqube {
 
 jacocoTestReport {
 	reports {
-		xml.enabled true
+		xml.required = true
 	}
 }
 
 wrapper {
-	gradleVersion = '6.3'
+	gradleVersion = '9.0'
 }

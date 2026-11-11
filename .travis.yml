@@ -7,7 +7,7 @@ notifications:
   email: false
 
 jdk:
-  - openjdk11
+  - openjdk25
 
 jobs:
   include:
