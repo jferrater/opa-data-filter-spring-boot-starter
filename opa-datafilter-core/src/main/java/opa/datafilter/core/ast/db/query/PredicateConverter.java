@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static opa.datafilter.core.ast.db.query.model.OpaConstants.*;
 
@@ -38,14 +39,14 @@ public class PredicateConverter {
         sqlPredicate.setOperator(operatorString);
         Object termValue1 = terms.get(1).getValue();
         Object termValue2 = terms.get(2).getValue();
-        if(termValue1 instanceof ArrayList) {
+        if(termValue1 instanceof List) {
             String left = getLeftExpressionFromArray(termValue1);
             sqlPredicate.setLeftExpression(left);
-            sqlPredicate.setRightExpression(termValue2);
-        } else if(termValue2 instanceof ArrayList){
+            sqlPredicate.setRightExpression(extractRightExpression(termValue2));
+        } else if(termValue2 instanceof List){
             String left = getLeftExpressionFromArray(termValue2);
             sqlPredicate.setLeftExpression(left);
-            sqlPredicate.setRightExpression(termValue1);
+            sqlPredicate.setRightExpression(extractRightExpression(termValue1));
         } else {
             LOGGER.warn("Unable to identify the left and right expressions of the predicate");
         }
@@ -55,24 +56,48 @@ public class PredicateConverter {
     }
 
     String getLeftExpressionFromArray(Object termValue) {
-        List<Value> valueList = (List<Value>) termValue;
-        Value firstValue = valueList.get(1);
-        Value secondValue = valueList.get(3);
-        return firstValue.getValues() + "." + secondValue.getValues();
+        List<?> valueList = (List<?>) termValue;
+        Object firstObj = valueList.get(1);
+        Object secondObj = valueList.get(3);
+        return extractValueString(firstObj) + "." + extractValueString(secondObj);
     }
 
     String getOperator(Term term) {
         Object termValue = term.getValue();
-        List<Value> valueList;
-        Value valueObject;
-        if (termValue instanceof ArrayList) {
-            valueList = (List<Value>) termValue;
+        Object valueObject;
+        if (termValue instanceof List) {
+            List<?> valueList = (List<?>) termValue;
             valueObject = valueList.get(0);
         } else {
-            valueObject = (Value) termValue;
+            valueObject = termValue;
         }
-        String value = (String) valueObject.getValues();
+        String value = extractValueString(valueObject);
         return getOperatorFromValue(value);
+    }
+
+    private String extractValueString(Object obj) {
+        if (obj instanceof Value) {
+            return String.valueOf(((Value) obj).getValues());
+        } else if (obj instanceof Map) {
+            Map<?, ?> map = (Map<?, ?>) obj;
+            Object val = map.get("value");
+            if (val == null) {
+                val = map.get("values");
+            }
+            return String.valueOf(val);
+        }
+        return String.valueOf(obj);
+    }
+
+    private Object extractRightExpression(Object obj) {
+        if (obj instanceof Value) {
+            return ((Value) obj).getValues();
+        } else if (obj instanceof Map) {
+            Map<?, ?> map = (Map<?, ?>) obj;
+            Object val = map.get("value");
+            return val != null ? val : map.get("values");
+        }
+        return obj;
     }
 
     String getOperatorFromValue(String value) {

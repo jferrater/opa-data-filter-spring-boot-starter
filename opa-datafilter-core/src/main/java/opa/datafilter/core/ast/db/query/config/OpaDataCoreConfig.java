@@ -1,5 +1,6 @@
 package opa.datafilter.core.ast.db.query.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import opa.datafilter.core.ast.db.query.service.DefaultPartialRequest;
 import opa.datafilter.core.ast.db.query.service.OpaClientService;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -7,6 +8,7 @@ import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.context.annotation.RequestScope;
 
@@ -38,9 +40,11 @@ public class OpaDataCoreConfig {
     @Bean
     @Qualifier("opaClient")
     public RestTemplate opaClient(RestTemplateBuilder opaRestTemplateBuilder) {
+        MappingJackson2HttpMessageConverter converter = new MappingJackson2HttpMessageConverter(new ObjectMapper());
         return opaRestTemplateBuilder
                 .connectTimeout(Duration.ofSeconds(5_000))
                 .readTimeout(Duration.ofSeconds(5_000))
+                .messageConverters(converter)
                 .build();
     }
 

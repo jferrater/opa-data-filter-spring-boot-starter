@@ -30,6 +30,8 @@ services:
     command:
       - "run"
       - "--server"
+      - "--addr"
+      - ":8181"
       - "/policies/petclinic.rego"
     volumes:
       - "./petclinic.rego:/policies/petclinic.rego:ro"

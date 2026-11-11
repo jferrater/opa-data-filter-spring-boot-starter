@@ -6,7 +6,8 @@ default allow := false
 
 allow if {
   input.method == "GET"
-  input.path == ["pets", name]
+  input.path[0] == "pets"
+  name := input.path[1]
   some pet in allowed
   pet.name == name
 }
