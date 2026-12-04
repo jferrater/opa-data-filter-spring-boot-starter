@@ -1,5 +1,6 @@
 package opa.datafilter.core.ast.db.query.deserializer;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import opa.datafilter.core.ast.db.query.TestBase;
 import opa.datafilter.core.ast.db.query.model.response.OpaCompilerResponse;
 import opa.datafilter.core.ast.db.query.model.response.Predicate;
@@ -13,6 +14,7 @@ import java.util.List;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.nullValue;
 
 /**
  * @author joffryferrater
@@ -50,6 +52,23 @@ public class OpaOpaCompilerResponseDeserializationTest extends TestBase {
 
         List<Predicate> predicateList2 = queries.get(1);
         assertThat(predicateList2.size(), is(3));
+    }
+
+    @Test
+    void shouldDeserializeNullTypeTerm() throws IOException {
+        String json = """
+                {"result":{"queries":[[{"index":0,"terms":[
+                  {"type":"ref","value":[{"type":"var","value":"eq"}]},
+                  {"type":"ref","value":[{"type":"var","value":"data"},{"type":"string","value":"pets"},{"type":"var","value":"$0"},{"type":"string","value":"owner"}]},
+                  {"type":"null","value":{}}
+                ]}]]}}
+                """;
+        OpaCompilerResponse response = new ObjectMapper().readValue(json, OpaCompilerResponse.class);
+
+        Term nullTerm = response.getResult().getQueries().get(0).get(0).getTerms().get(2);
+
+        assertThat(nullTerm.getType(), is("null"));
+        assertThat(nullTerm.getValue(), is(nullValue()));
     }
 
 }
