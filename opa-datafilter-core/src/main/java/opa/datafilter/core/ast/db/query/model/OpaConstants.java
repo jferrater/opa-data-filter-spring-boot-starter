@@ -32,4 +32,8 @@ public class OpaConstants {
     public static final String GTE = "gte";
     public static final String LT = "lt";
     public static final String LTE = "lte";
+
+    // OPA internal builtins
+    public static final String INTERNAL = "internal";
+    public static final String MEMBER_2 = "member_2";
 }

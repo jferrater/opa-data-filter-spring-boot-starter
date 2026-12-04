@@ -1,0 +1,50 @@
+{
+  "result": {
+    "queries": [
+      [
+        {
+          "index": 0,
+          "terms": [
+            {"type": "ref", "value": [{"type": "var", "value": "eq"}]},
+            {"type": "string", "value": "seattle"},
+            {"type": "ref", "value": [{"type": "var", "value": "data"}, {"type": "string", "value": "pets"}, {"type": "var", "value": "$01"}, {"type": "string", "value": "location"}]}
+          ]
+        }
+      ],
+      [
+        {
+          "index": 0,
+          "terms": [
+            {"type": "ref", "value": [{"type": "var", "value": "eq"}]},
+            {"type": "string", "value": "soma"},
+            {"type": "ref", "value": [{"type": "var", "value": "data"}, {"type": "string", "value": "pets"}, {"type": "var", "value": "$01"}, {"type": "string", "value": "location"}]}
+          ]
+        }
+      ],
+      [
+        {
+          "index": 0,
+          "terms": [
+            {"type": "ref", "value": [{"type": "var", "value": "eq"}]},
+            {"type": "ref", "value": [{"type": "var", "value": "data"}, {"type": "string", "value": "pets"}, {"type": "var", "value": "$12"}, {"type": "string", "value": "location"}]},
+            {"type": "null", "value": {}}
+          ]
+        }
+      ],
+      [
+        {
+          "index": 0,
+          "terms": [
+            {"type": "ref", "value": [{"type": "var", "value": "internal"}, {"type": "string", "value": "member_2"}]},
+            {"type": "ref", "value": [{"type": "var", "value": "data"}, {"type": "string", "value": "pets"}, {"type": "var", "value": "$23"}, {"type": "string", "value": "id"}]},
+            {"type": "array", "value": [
+              {"type": "string", "value": "p001"},
+              {"type": "string", "value": "p002"},
+              {"type": "string", "value": "p003"}
+            ]}
+          ]
+        }
+      ]
+    ]
+  }
+}
