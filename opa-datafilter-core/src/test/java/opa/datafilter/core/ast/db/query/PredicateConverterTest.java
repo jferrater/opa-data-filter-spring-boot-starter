@@ -145,6 +145,45 @@ class PredicateConverterTest extends TestBase {
     }
 
     @Test
+    void shouldConvertMemberOperatorToInClause() {
+        Term op = new Term("ref", List.of(new Value("var", "internal"), new Value("string", "member_2")));
+        Term leftRef = new Term("ref", List.of(
+                new Value("var", "data"),
+                new Value("string", "pets"),
+                new Value("var", "$02"),
+                new Value("string", "owner")
+        ));
+        Term arrayTerm = new Term("array", List.of(
+                new Value("string", "alice"),
+                new Value("string", "bob")
+        ));
+
+        Predicate predicate = new Predicate(0, List.of(op, leftRef, arrayTerm));
+        SqlPredicate result = new PredicateConverter(predicate).astToSqlPredicate();
+
+        assertThat(result.getOperator(), is("IN"));
+        assertThat(result.getLeftExpression(), is("pets.owner"));
+        assertThat((List<?>) result.getRightExpression(), is(List.of("alice", "bob")));
+    }
+
+    @Test
+    void shouldReturnNullForEmptyMemberOperatorArray() {
+        Term op = new Term("ref", List.of(new Value("var", "internal"), new Value("string", "member_2")));
+        Term leftRef = new Term("ref", List.of(
+                new Value("var", "data"),
+                new Value("string", "pets"),
+                new Value("var", "$02"),
+                new Value("string", "owner")
+        ));
+        Term emptyArray = new Term("array", List.of());
+
+        Predicate predicate = new Predicate(0, List.of(op, leftRef, emptyArray));
+        SqlPredicate result = new PredicateConverter(predicate).astToSqlPredicate();
+
+        assertThat(result, is(nullValue()));
+    }
+
+    @Test
     void shouldTestCompatibilityWithOPAversion023() throws Exception {
         OpaCompilerResponse opaCompilerResponseV023 = opaV23CompilerResponse();
         List<List<Predicate>> queriesV023 = opaCompilerResponseV023.getResult().getQueries();

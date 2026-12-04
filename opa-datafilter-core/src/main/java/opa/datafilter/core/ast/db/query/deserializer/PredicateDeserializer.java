@@ -78,6 +78,10 @@ public class PredicateDeserializer extends JsonDeserializer<Predicate> {
         if (typeNode != null) {
             term.setType(typeNode.asText());
         }
+        if (NULL_TYPE.equals(term.getType())) {
+            term.setValue(null);
+            return term;
+        }
         JsonNode valueNode = termNode.get(VALUE);
         if (valueNode != null) {
             if (valueNode.isArray()) {

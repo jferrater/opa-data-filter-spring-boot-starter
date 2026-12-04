@@ -76,6 +76,13 @@ public class SqlUtil {
         String op = predicate.getOperator();
         Object right = predicate.getRightExpression();
 
+        if ("IN".equals(op) && right instanceof List) {
+            String inValues = ((List<?>) right).stream()
+                    .map(SqlUtil::formatRightExpression)
+                    .collect(Collectors.joining(", "));
+            return left + " IN (" + inValues + ")";
+        }
+
         if (right == null) {
             if ("=".equals(op)) {
                 return left + " IS NULL";

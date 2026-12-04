@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Arrays;
 
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.nullValue;
@@ -78,6 +79,20 @@ class SqlUtilTest {
     void shouldReturnNullIfListIsEmptyAndOperation() {
         String result = SqlUtil.concatByAndOperation(Collections.emptyList());
         assertThat(result, is(nullValue()));
+    }
+
+    @Test
+    void shouldFormatInClauseForListRightExpression() {
+        SqlPredicate sqlPredicate = new SqlPredicate("pets.owner", "IN", Arrays.asList("alice", "bob"));
+        String result = SqlUtil.concatByAndOperation(List.of(sqlPredicate));
+        assertThat(result, is("(pets.owner IN ('alice', 'bob'))"));
+    }
+
+    @Test
+    void shouldFormatInClauseWithMixedTypes() {
+        SqlPredicate sqlPredicate = new SqlPredicate("pets.age", "IN", Arrays.asList(1L, 2L, 3L));
+        String result = SqlUtil.concatByAndOperation(List.of(sqlPredicate));
+        assertThat(result, is("(pets.age IN (1, 2, 3))"));
     }
 
     @Test

@@ -10,6 +10,8 @@ import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 import static opa.datafilter.core.ast.db.query.model.OpaConstants.*;
 
@@ -47,6 +49,20 @@ public class PredicateConverter {
         if (terms.size() < 3) {
             LOGGER.warn("Predicate terms list does not contain at least 3 terms (operator + 2 operands): {}", terms);
             return null;
+        }
+
+        if ("IN".equals(operatorString)) {
+            String left = getLeftExpressionFromArray(terms.get(1).getValue());
+            List<Object> values = extractArrayValues(terms.get(2));
+            if (values == null || values.isEmpty()) {
+                return null;
+            }
+            SqlPredicate inPredicate = new SqlPredicate();
+            inPredicate.setLeftExpression(left);
+            inPredicate.setOperator("IN");
+            inPredicate.setRightExpression(values);
+            LOGGER.info("Converted SQL predicate: {}", inPredicate);
+            return inPredicate;
         }
 
         SqlPredicate sqlPredicate = new SqlPredicate();
@@ -148,6 +164,17 @@ public class PredicateConverter {
             return null;
         }
         Object termValue = term.getValue();
+        // Detect internal.member_2 — OPA's representation of the `in` operator
+        if (termValue instanceof List) {
+            List<?> valueList = (List<?>) termValue;
+            if (valueList.size() == 2) {
+                String seg0 = extractValueString(valueList.get(0));
+                String seg1 = extractValueString(valueList.get(1));
+                if (INTERNAL.equals(seg0) && MEMBER_2.equals(seg1)) {
+                    return "IN";
+                }
+            }
+        }
         Object valueObject;
         if (termValue instanceof List) {
             List<?> valueList = (List<?>) termValue;
@@ -242,6 +269,24 @@ public class PredicateConverter {
             return val != null ? String.valueOf(val) : null;
         }
         return String.valueOf(obj);
+    }
+
+    private List<Object> extractArrayValues(Term arrayTerm) {
+        if (arrayTerm == null) {
+            return null;
+        }
+        Object value = arrayTerm.getValue();
+        if (!(value instanceof List)) {
+            return null;
+        }
+        return ((List<?>) value).stream()
+                .map(item -> {
+                    if (item instanceof Map) return ((Map<?, ?>) item).get(VALUE);
+                    if (item instanceof Value) return ((Value) item).getValues();
+                    return item;
+                })
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
     }
 
     private Object extractRightExpression(Object obj) {
